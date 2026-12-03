@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guitar Library</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2d5b8a">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root { --ink: #1d1d1f; --muted: #6b6b70; --line: #d9d9de; --accent: #2d5b8a; --ok: #1e7b34; --bad: #b3261e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); font: 16px system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #fff; }
+  header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #fafafa; position: sticky; top: 0; z-index: 3; }
+  header b { font-size: 17px; } .pill { margin-left: auto; font-size: 13px; padding: 3px 10px; border-radius: 99px; background: #e8f3ea; color: var(--ok); }
+  .pill.off { background: #f3e8e8; color: var(--bad); }
+  main { max-width: 760px; margin: 0 auto; padding: 14px; }
+  section { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+  h2 { font-size: 15px; margin: 0 0 8px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  button { font: inherit; padding: 9px 14px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); min-height: 42px; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button:disabled { opacity: .45; }
+  input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; width: 100%; }
+  #status { margin-top: 8px; color: var(--muted); font-size: 14px; white-space: pre-wrap; } #status.err { color: var(--bad); }
+  ul { list-style: none; padding: 0; margin: 0; } li { padding: 9px 2px; border-bottom: 1px solid #eee; display: flex; gap: 10px; align-items: center; }
+  li:last-child { border-bottom: 0; } li .meta { color: var(--muted); font-size: 13px; margin-left: auto; }
+  li button { min-height: 36px; padding: 6px 12px; }
+  .checks li { border: 0; padding: 4px 0; } .y { color: var(--ok); } .n { color: var(--bad); } .q { color: var(--muted); }
+  #viewer { display: none; } #viewer.open { display: block; }
+  #viewer .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .hint { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+</style>
+<script src="config.js"></script>
+<script src="alphatab/alphaTab.js"></script>
+</head>
+<body>
+<header><b>Guitar Library</b> <span class="info">v0 (slice 0)</span> <span class="pill" id="net">Online</span></header>
+<main>
+  <section id="setupBox">
+    <h2>1 · One-time setup</h2>
+    <label for="clientId">Google Client ID (from your Google Cloud project)</label>
+    <div class="row" style="margin-top:6px"><input id="clientId" placeholder="1234…apps.googleusercontent.com"><button id="saveId">Save</button></div>
+    <p class="hint">Not a password: a Client ID is a public label for your app. Only your Google sign-in unlocks your Drive.</p>
+  </section>
+
+  <section>
+    <h2>2 · Copy the library from Drive</h2>
+    <div class="row">
+      <button id="signin" class="primary">Sign in to Google Drive</button>
+      <button id="sync" disabled>Copy library to this device</button>
+    </div>
+    <div id="status">Looks for a Drive folder named “Guitar Library Test”.</div>
+  </section>
+
+  <section>
+    <h2>3 · On this device</h2>
+    <ul id="list"><li class="q">Nothing copied yet.</li></ul>
+    <p class="hint" id="synced"></p>
+  </section>
+
+  <section id="viewer">
+    <div class="bar"><b id="vTitle"></b><button id="play" style="margin-left:auto">▶ Play</button><button id="close">Close</button></div>
+    <div id="score"></div>
+  </section>
+
+  <section>
+    <h2>Test checklist</h2>
+    <ul class="checks" id="checks"></ul>
+  </section>
+</main>
+
+<script>
+const FOLDER = 'Guitar Library Test';
+const SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
+const $ = id => document.getElementById(id);
+let token = null, tokenClient = null, api = null;
+
+// ---------- small storage on the device (IndexedDB) ----------
+const dbp = new Promise((res, rej) => {
+  const r = indexedDB.open('guitar-library', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('pieces', { keyPath: 'id' });
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+});
+const idb = (mode, op) => dbp.then(db => new Promise((res, rej) => {
+  const r = op(db.transaction('pieces', mode).objectStore('pieces')); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+}));
+const allPieces = () => idb('readonly', s => s.getAll());
+const putPiece = p => idb('readwrite', s => s.put(p));
+const clearPieces = () => idb('readwrite', s => s.clear());
+
+// ---------- status helpers ----------
+function say(msg, err) { $('status').textContent = msg; $('status').classList.toggle('err', !!err); }
+const clientId = () => (window.CONFIG && CONFIG.clientId) || localStorage.clientId || '';
+function updateNet() { const on = navigator.onLine; $('net').textContent = on ? 'Online' : 'Offline'; $('net').classList.toggle('off', !on); refreshChecks(); }
+addEventListener('online', () => { updateNet(); prepareGoogle(); }); addEventListener('offline', updateNet);
+
+// ---------- Google sign-in (Google Identity Services, token model) ----------
+// Loaded ahead of time when online, so the sign-in popup opens straight from the button tap.
+function prepareGoogle() {
+  if (tokenClient || !navigator.onLine || !clientId()) return;
+  const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+  s.onload = () => {
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: clientId(), scope: SCOPE,
+      callback: r => {
+        if (r.error) return say('Sign-in did not finish: ' + (r.error_description || r.error), true);
+        token = r.access_token; $('sync').disabled = false; say('Signed in. Now tap “Copy library to this device”.'); refreshChecks();
+      },
+      error_callback: e => say('Sign-in closed or blocked: ' + (e.message || e.type), true)
+    });
+  };
+  s.onerror = () => say('Could not reach Google sign-in.', true);
+  document.head.appendChild(s);
+}
+$('signin').onclick = () => {
+  if (!clientId()) return say('Paste and save the Client ID first (step 1).', true);
+  if (!navigator.onLine) return say('You are offline. Sign-in needs the internet; your copied pieces still work below.', true);
+  if (!tokenClient) { prepareGoogle(); return say('Still loading Google sign-in. Tap again in a second.'); }
+  tokenClient.requestAccessToken();
+};
+
+// ---------- Drive (read-only) ----------
+async function drive(path, params) {
+  const u = new URL('https://www.googleapis.com/drive/v3/' + path);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  const r = await fetch(u, { headers: { Authorization: 'Bearer ' + token } });
+  if (r.status === 401) { token = null; $('sync').disabled = true; throw new Error('Sign-in expired. Tap “Sign in” again.'); }
+  if (!r.ok) throw new Error('Drive said ' + r.status + ': ' + (await r.text()).slice(0, 300));
+  return params.alt === 'media' ? r.text() : r.json();
+}
+const esc = s => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+const list = q => drive('files', { q: q + ' and trashed=false', fields: 'files(id,name,mimeType,modifiedTime)', pageSize: '200' }).then(j => j.files);
+const FOLDER_MIME = 'application/vnd.google-apps.folder';
+
+$('sync').onclick = async () => {
+  $('sync').disabled = true; const t0 = performance.now();
+  try {
+    say('Looking for “' + FOLDER + '”…');
+    const roots = await list(`name='${esc(FOLDER)}' and mimeType='${FOLDER_MIME}'`);
+    if (!roots.length) throw new Error('No folder named “' + FOLDER + '” in your Drive.');
+    const folders = (await list(`'${roots[0].id}' in parents and mimeType='${FOLDER_MIME}'`));
+    const pieces = [];
+    for (const f of folders) {
+      say('Copying ' + f.name + '…');
+      const files = await list(`'${f.id}' in parents`);
+      const score = files.find(x => x.name === 'score.musicxml'), meta = files.find(x => x.name === 'piece.json');
+      if (!score) continue;
+      const xml = await drive('files/' + score.id, { alt: 'media' });
+      let info = {}; if (meta) { try { info = JSON.parse(await drive('files/' + meta.id, { alt: 'media' })); } catch (e) { info = {}; } }
+      pieces.push({ id: f.id, folder: f.name, title: info.title || f.name, info, xml, modified: score.modifiedTime });
+    }
+    await clearPieces(); for (const p of pieces) await putPiece(p);
+    localStorage.lastSync = new Date().toISOString();
+    if (navigator.storage && navigator.storage.persist) localStorage.persisted = await navigator.storage.persist();
+    say('Copied ' + pieces.length + ' piece(s) in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s. Now try airplane mode.');
+    await showList();
+  } catch (e) { say(e.message, true); }
+  $('sync').disabled = !token;
+};
+
+// ---------- the list and the viewer (works offline) ----------
+async function showList() {
+  const ps = (await allPieces()).sort((a, b) => a.title.localeCompare(b.title));
+  $('list').innerHTML = ps.length ? '' : '<li class="q">Nothing copied yet.</li>';
+  for (const p of ps) {
+    const li = document.createElement('li');
+    li.innerHTML = `<span></span><span class="meta"></span><button>Open</button>`;
+    li.children[0].textContent = p.title; li.children[1].textContent = p.info.composer || '';
+    li.querySelector('button').onclick = () => openPiece(p);
+    $('list').appendChild(li);
+  }
+  $('synced').textContent = localStorage.lastSync ? 'Last copied from Drive: ' + new Date(localStorage.lastSync).toLocaleString() : '';
+  refreshChecks();
+}
+function openPiece(p) {
+  $('viewer').classList.add('open'); $('vTitle').textContent = p.title;
+  if (!api) {
+    api = new alphaTab.AlphaTabApi($('score'), {
+      core: { fontDirectory: 'alphatab/font/', useWorkers: false },
+      display: { scale: 1.0, layoutMode: 'Page', staveProfile: 'ScoreTab' },
+      player: { enablePlayer: true, enableCursor: true, soundFont: 'alphatab/soundfont/sonivox.sf2' }
+    });
+    api.playerStateChanged.on(e => { $('play').textContent = e.state === 1 ? '❚❚ Pause' : '▶ Play'; });
+    api.renderFinished.on(() => { localStorage.opened = '1'; refreshChecks(); });
+  }
+  api.stop(); api.load(new TextEncoder().encode(p.xml));
+  $('viewer').scrollIntoView({ behavior: 'smooth' });
+}
+$('play').onclick = () => { api && api.playPause(); localStorage.played = '1'; refreshChecks(); };
+$('close').onclick = () => { api && api.stop(); $('viewer').classList.remove('open'); };
+
+// ---------- checklist ----------
+async function refreshChecks() {
+  const n = (await allPieces().catch(() => [])).length;
+  const installed = matchMedia('(display-mode: standalone)').matches;
+  const sw = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+  const rows = [
+    [!!clientId(), 'Client ID saved'],
+    [!!token || !!localStorage.lastSync, 'Signed in to Google at least once'],
+    [n > 0, `Pieces stored on this device: ${n}`],
+    [sw, 'Offline helper ready (reload once if this stays ✗)'],
+    [installed, 'Opened as an installed app (Chrome menu → Add to Home screen / Install app)'],
+    [!!localStorage.opened, 'Opened a piece'],
+    [!navigator.onLine && n > 0, 'Working offline right now (turn on airplane mode, then reopen the app)'],
+  ];
+  $('checks').innerHTML = rows.map(([ok, t]) => `<li><span class="${ok ? 'y' : 'n'}">${ok ? '✓' : '✗'}</span> ${t}</li>`).join('');
+}
+
+// ---------- start ----------
+$('clientId').value = clientId();
+$('saveId').onclick = () => { localStorage.clientId = $('clientId').value.trim(); tokenClient = null; say('Saved.'); prepareGoogle(); refreshChecks(); };
+if (window.CONFIG && CONFIG.clientId) $('setupBox').style.display = 'none';
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(refreshChecks);
+updateNet(); showList(); prepareGoogle();
+</script>
+</body>
+</html>
