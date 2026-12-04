@@ -92,6 +92,7 @@
   .stage { padding: 14px; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
   .page { background: var(--page); color: var(--page-ink); border-radius: 6px; padding: 14px 10px 24px; min-height: 60vh;
     box-shadow: 0 10px 40px rgba(0, 0, 0, .45), 0 0 0 1px rgba(0, 0, 0, .2); max-width: 1400px; margin: 0 auto; position: relative; }
+  #score svg { overflow: visible; }   /* stacked jump words may sit just above their line */
   .tabnote { display: none; color: #6b6b70; font-size: 12px; font-style: italic; text-align: right; padding: 0 8px; }
   .page .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #6b6b70; font-size: 15px; pointer-events: none; }
   @media (max-width: 600px) {
@@ -133,7 +134,7 @@
   <ul id="list"></ul>
   <div id="empty"></div>
   <div class="count" id="count"></div>
-  <footer>The Music Stand · version 2.1 (slice 2) · your music stays in your Google Drive and on this device</footer>
+  <footer>The Music Stand · version 2.2 (slice 2) · your music stays in your Google Drive and on this device</footer>
 </main>
 <div id="player">
   <div class="stage"><div class="page" id="page"><div class="tabnote" id="tabNote">Tab worked out by the app (this score has none of its own)</div><div class="loading" id="loading">Setting out the music…</div><div id="score"></div></div></div>
@@ -330,6 +331,9 @@ function makeApi() {
     // scrollMode Off: following the music is built properly in slice 4
     player: { enablePlayer: true, enableCursor: true, soundFont: 'alphatab/soundfont/sonivox.sf2', scrollMode: 'Off' }
   });
+  // Jump words (D.S. al Coda, To Coda, Fine…): smaller and italic, as in printed music. The Segno/Coda signs stay full size.
+  api.settings.display.resources.elementFonts.set(alphaTab.NotationElement.EffectDirections, new alphaTab.model.Font('Georgia, serif', 11, alphaTab.model.FontStyle.Italic));
+  api.updateSettings();
   api.playerStateChanged.on(e => { $('play').textContent = e.state === 1 ? '❚❚ Pause' : '▶ Play'; });
   api.scoreLoaded.on(score => { fixJumps(score); addTab(score); applyView(score); });
   api.renderStarted.on(() => { $('loading').textContent = 'Setting out the music…'; $('loading').style.display = 'flex'; });
@@ -387,18 +391,25 @@ function addTab(score) {
   }
 }
 
-// alphaTab ends jump words ("D.S.", "To Coda") at the bar line, where a Coda/Segno sign may sit: slide the words left to clear it.
+// Tidy the jump words after drawing:
+// 1. alphaTab ends them at the bar line, where a Coda/Segno sign may sit: slide them left to clear the sign.
+// 2. Words from neighbouring bars can still collide on narrow bars: stack the earlier one a line higher, as engravers do.
+const JUMP_WORDS = /^(D\.S\.|D\.C\.|To Coda|To Double Coda|Fine|D\.S\.S\.)/;
 function nudgeJumpWords() {
-  const root = $('score');
-  const signs = [...root.querySelectorAll('text')].filter(t => /[-]/.test(t.textContent)).map(t => t.getBoundingClientRect());
-  for (const t of root.querySelectorAll('text')) {
-    if (!/^(D\.S\.|D\.C\.|To Coda|Da Coda|Fine|D\.S\.S\.)/.test(t.textContent)) continue;
-    const r = t.getBoundingClientRect();
-    for (const s of signs) {
-      if (s.left >= r.right + 4 || s.right <= r.left || s.bottom < r.top || s.top > r.bottom) continue;
-      const overlap = r.right - s.left + 6, unit = t.getBBox().width / r.width;   // screen pixels → drawing units
-      t.setAttribute('x', Number(t.getAttribute('x')) - overlap * unit); break;
-    }
+  const root = $('score'), texts = [...root.querySelectorAll('text')];
+  const signs = texts.filter(t => /[-]/.test(t.textContent)).map(t => t.getBoundingClientRect());
+  const words = texts.filter(t => JUMP_WORDS.test(t.textContent));
+  const hits = (a, b, gap = 0) => !(b.left >= a.right + gap || b.right + gap <= a.left || b.bottom <= a.top || b.top >= a.bottom);
+  const unit = t => t.getBBox().width / (t.getBoundingClientRect().width || 1);   // screen pixels → drawing units
+  for (const t of words) {
+    const r = t.getBoundingClientRect(), s = signs.find(s => hits(r, s, 4));
+    if (s) t.setAttribute('x', Number(t.getAttribute('x')) - (r.right - s.left + 6) * unit(t));
+  }
+  words.sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+  for (let i = words.length - 1; i > 0; i--) {                    // right to left: each word checks the one before it
+    const later = words[i].getBoundingClientRect(), earlier = words[i - 1], r = earlier.getBoundingClientRect();
+    if (!hits(r, later, 4)) continue;
+    earlier.setAttribute('y', Number(earlier.getAttribute('y')) - (r.height + 2) * unit(earlier));
   }
 }
 
