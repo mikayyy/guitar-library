@@ -74,6 +74,11 @@
   body.playing #back { display: inline-block; }
   #pTitle { display: none; font-weight: 600; font-size: 18px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; }
   body.playing #pTitle { display: block; }
+  #beatNo { display: none; margin-left: auto; white-space: nowrap; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+  body.playing #beatNo { display: inline-block; }
+  #beatNo b { display: inline-block; min-width: 1.3em; text-align: center; margin-left: 6px; padding: 1px 6px; border-radius: 8px;
+    background: rgba(243, 213, 138, .16); color: var(--gold); font-size: 20px; }
+  #beatNo b.one { background: var(--gold); color: var(--night); }    /* beat 1 stands out, like a conductor's downbeat */
   .tools { display: none; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 14px; border-bottom: 1px solid var(--line); background: rgba(11, 26, 58, .55); }
   body.playing .tools { display: flex; }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
@@ -144,6 +149,7 @@
   <button id="back" aria-label="Back to library">◂ Library</button>
   <span class="brand">The <span>Music</span> Stand</span>
   <span id="pTitle"></span>
+  <span id="beatNo" aria-live="off" title="Bar and beat"></span>
   <button id="syncBtn" class="off">…</button>
 </header>
 <div class="tools" id="tools">
@@ -169,7 +175,7 @@
   <ul id="list"></ul>
   <div id="empty"></div>
   <div class="count" id="count"></div>
-  <footer>The Music Stand · version 4 (slice 4) · your music stays in your Google Drive and on this device</footer>
+  <footer>The Music Stand · version 4.1 (slice 4) · your music stays in your Google Drive and on this device</footer>
 </main>
 <div id="player">
   <div class="stage"><div class="frame" id="frame">
@@ -377,10 +383,12 @@ function makeApi() {
   api.updateSettings();
   api.playerStateChanged.on(e => { $('play').textContent = e.state === 1 ? '❚❚ Pause' : '▶ Play'; if (e.state === 1) playPage = null; });
   api.playedBeatChanged.on(followPlayback);
+  api.playerPositionChanged.on(e => showBeat(e.currentTick));
+  api.customCursorHandler = noteCursor;
   api.scoreLoaded.on(score => { fixJumps(score); addTab(score); applyView(score); });
   api.renderStarted.on(() => { $('loading').textContent = 'Setting out the music…'; $('loading').style.display = 'flex'; });
   api.renderFinished.on(() => { $('loading').style.display = 'none'; });
-  api.postRenderFinished.on(() => { nudgeJumpWords(); computePages(); });
+  api.postRenderFinished.on(() => { if (wholeNotesToStart()) return; nudgeJumpWords(); computePages(); });
   api.error.on(e => { $('loading').textContent = 'Couldn\'t draw this piece (' + (e && e.message || e) + ').'; $('loading').style.display = 'flex'; });
 }
 
@@ -433,6 +441,55 @@ function addTab(score) {
   }
 }
 
+// A note that fills its whole bar: alphaTab centres it in the bar. That makes it look as if it starts halfway through,
+// so we place it at the start of the bar, where the sound starts. (There's no setting for this: switch off alphaTab's
+// "centre a full-bar note" rule once, then draw again. If a future alphaTab renames the rule, notes simply stay centred.)
+let wholeNotesFixed = false;
+function wholeNotesToStart() {
+  if (wholeNotesFixed) return false;
+  wholeNotesFixed = true;
+  try {
+    const seen = new Set(); let proto = null;
+    const walk = (o, d) => {
+      if (proto || !o || typeof o !== 'object' || seen.has(o) || d > 6) return; seen.add(o);
+      const p = Object.getPrototypeOf(o); if (p && typeof p._isCenteredFullBar === 'function') { proto = p; return; }
+      for (const v of (o instanceof Map ? o.values() : Object.values(o))) walk(v, d + 1);
+    };
+    walk(api.renderer._instance.layout._barRendererLookup, 0);
+    if (!proto) return false;
+    proto._isCenteredFullBar = () => false; api.render(); return true;
+  } catch (e) { return false; }
+}
+
+// The playing line: it sits on each note while the note sounds (so its place never suggests "halfway through the bar"),
+// then glides quickly to the next note, arriving exactly when that note starts.
+const noteCursor = {
+  onAttach() {}, onDetach() {},
+  placeBarCursor(bar, b) { const r = b.barBounds.masterBarBounds.visualBounds; bar.setBounds(r.x, r.y, r.w, r.h); },
+  placeBeatCursor(line, b) { const r = b.barBounds.masterBarBounds.visualBounds; line.transitionToX(0, b.onNotesX); line.setBounds(b.onNotesX, r.y, 1, r.h); },
+  transitionBeatCursor(line, b, startX, nextX, duration) {
+    this.placeBeatCursor(line, b);
+    const lineEnd = b.realBounds.x + b.realBounds.w;
+    if (!(nextX > b.onNotesX) || Math.abs(nextX - lineEnd) < 0.5) return;   // next note is on another line: stay put
+    const el = line.element; void el.offsetWidth;                          // let the browser settle on the note first
+    const glide = Math.min(180, duration * 0.35);
+    el.style.transition = `transform ${glide}ms ease-in-out ${Math.max(0, duration - glide)}ms`;
+    line.setBounds(nextX, NaN, NaN, NaN);
+  }
+};
+
+// Bar and beat counter in the header, to count along with ("Bar 5 · 3"). Pickup bars count from the right beat.
+function showBeat(tick) {
+  const el = $('beatNo'), tc = api && api.tickCache;
+  const m = tc && tc.masterBars.find(x => tick >= x.start && tick < x.end);
+  if (!m) return;
+  const mb = m.masterBar, perBeat = 3840 / mb.timeSignatureDenominator, full = perBeat * mb.timeSignatureNumerator;
+  const lead = mb.isAnacrusis ? Math.max(0, full - mb.calculateDuration()) : 0;
+  const beat = Math.min(mb.timeSignatureNumerator, Math.floor((tick - m.start + lead) / perBeat) + 1);
+  const text = `Bar ${mb.index + 1}<b class="${beat === 1 ? 'one' : ''}">${beat}</b>`;
+  if (el.innerHTML !== text) el.innerHTML = text;
+}
+
 // Tidy the jump words after drawing:
 // 1. alphaTab ends them at the bar line, where a Coda/Segno sign may sit: slide them left to clear the sign.
 // 2. Words from neighbouring bars can still collide on narrow bars: stack the earlier one a line higher, as engravers do.
@@ -476,7 +533,7 @@ function openPiece(p, fromHistory) {
   $('loading').style.display = 'flex';
   turn = { starts: [0], firstSystem: [0], at: 0 }; $('page').scrollTop = 0; $('pageNo').textContent = '';
   if (!api) makeApi();
-  api.stop(); playPage = null; showSpeed(); api.load(new TextEncoder().encode(p.xml));
+  api.stop(); playPage = null; showSpeed(); $('beatNo').innerHTML = ''; api.load(new TextEncoder().encode(p.xml));
   scrollTo(0, 0);
   for (const e of [$('edgeL'), $('edgeR')]) { e.classList.add('hint'); setTimeout(() => e.classList.remove('hint'), 1800); }
 }
@@ -593,7 +650,7 @@ $('play').onclick = () => {
   if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch (e) {} }
   if (api) { api.playbackSpeed = speedOf(current) / 100; api.playPause(); }
 };
-$('restart').onclick = () => { if (!api) return; api.stop(); playPage = null; goTurn(0); };   // back to the first bar and the first page
+$('restart').onclick = () => { if (!api) return; api.stop(); playPage = null; goTurn(0); $('beatNo').innerHTML = ''; };   // back to the first bar and the first page
 // Speed: remembered per piece (practise slowly, then work up to full speed)
 const SPEEDS = [40, 50, 60, 70, 75, 80, 85, 90, 100, 110, 125];
 const speedOf = p => (p && Number(localStorage['speed:' + p.id])) || 100;
