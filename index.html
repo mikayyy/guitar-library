@@ -179,7 +179,8 @@ function openPiece(p) {
     api = new alphaTab.AlphaTabApi($('score'), {
       core: { fontDirectory: 'alphatab/font/', useWorkers: false },
       display: { scale: 1.0, layoutMode: 'Page', staveProfile: 'ScoreTab' },
-      player: { enablePlayer: true, enableCursor: true, soundFont: 'alphatab/soundfont/sonivox.sf2' }
+      // scrollMode Off: following the music is built properly in slice 4 (on this test screen it jumped to the bottom)
+      player: { enablePlayer: true, enableCursor: true, soundFont: 'alphatab/soundfont/sonivox.sf2', scrollMode: 'Off' }
     });
     api.playerStateChanged.on(e => { $('play').textContent = e.state === 1 ? '❚❚ Pause' : '▶ Play'; });
     api.renderFinished.on(() => { localStorage.opened = '1'; refreshChecks(); });
@@ -187,7 +188,12 @@ function openPiece(p) {
   api.stop(); api.load(new TextEncoder().encode(p.xml));
   $('viewer').scrollIntoView({ behavior: 'smooth' });
 }
-$('play').onclick = () => { api && api.playPause(); localStorage.played = '1'; refreshChecks(); };
+// iPhone: by default web sound is muted by the silent switch; "playback" makes it behave like a music app.
+if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch (e) { /* older iOS */ } }
+$('play').onclick = () => {
+  if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch (e) {} }
+  api && api.playPause(); localStorage.played = '1'; refreshChecks();
+};
 $('close').onclick = () => { api && api.stop(); $('viewer').classList.remove('open'); };
 
 // ---------- checklist ----------
