@@ -3,52 +3,104 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Guitar Library</title>
+<title>The Music Stand</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#2d5b8a">
+<meta name="theme-color" content="#0B1A3A">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Music Stand">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-  :root { --ink: #1d1d1f; --muted: #6b6b70; --line: #e2e2e6; --accent: #2d5b8a; --ok: #1e7b34; --bad: #b3261e; --soft: #f5f6f8; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; }
-  body { color: var(--ink); font: 17px system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #fff; }
+  :root {
+    --night: #0B1A3A; --dusk: #1E3A6E;              /* the dark blue gradient */
+    --ink: #E8ECF6; --muted: #9FB1D6; --line: rgba(232, 236, 246, .14);
+    --glass: rgba(255, 255, 255, .07); --glass2: rgba(255, 255, 255, .13);
+    --gold: #F3D58A;                               /* stage-light accent */
+    --ok: #8FD6A3; --warn: #F3D58A; --bad: #FF9C93;
+    --page: #F8F4EA; --page-ink: #1D1D1F;          /* the music page: warm ivory (F19, option A) */
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { background: var(--night); }
+  body { margin: 0; min-height: 100vh; color: var(--ink); font: 17px system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: linear-gradient(165deg, var(--night) 0%, #132a55 55%, var(--dusk) 100%) fixed; }
+  button { font: inherit; color: var(--ink); background: var(--glass); border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 14px; min-height: 44px; cursor: pointer; }
+  button:active { background: var(--glass2); }
+  button:disabled { opacity: .4; cursor: default; }
+  .brand { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 600; font-size: 21px; letter-spacing: .01em;
+    color: #fff; white-space: nowrap; }
+  .brand span { color: var(--gold); }
+
+  /* ---------- header ---------- */
   header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top));
-    border-bottom: 1px solid var(--line); background: #fafafa; position: sticky; top: 0; z-index: 3; }
-  header .title { font-size: 19px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  button { font: inherit; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); min-height: 44px; cursor: pointer; }
-  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-  button:disabled { opacity: .45; cursor: default; }
-  #syncBtn { margin-left: auto; font-size: 14px; min-height: 36px; padding: 5px 12px; border-radius: 99px; white-space: nowrap;
-    background: #e8f3ea; color: var(--ok); border-color: transparent; }
-  #syncBtn.busy { background: #e9eef5; color: var(--accent); }
-  #syncBtn.off { background: #eeeeef; color: var(--muted); }
-  #syncBtn.todo { background: #fff4e0; color: #8a5a00; }
-  #syncBtn.err { background: #f8e9e8; color: var(--bad); }
-  main { max-width: 820px; margin: 0 auto; padding: 12px 14px 40px; }
+    border-bottom: 1px solid var(--line); background: rgba(11, 26, 58, .82); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    position: sticky; top: 0; z-index: 5; }
+  #syncBtn { margin-left: auto; font-size: 14px; min-height: 36px; padding: 5px 12px; border-radius: 99px; white-space: nowrap; border-color: transparent; }
+  #syncBtn.ok { background: rgba(143, 214, 163, .14); color: var(--ok); }
+  #syncBtn.busy { background: var(--glass); color: var(--muted); }
+  #syncBtn.off { background: var(--glass); color: var(--muted); }
+  #syncBtn.todo { background: rgba(243, 213, 138, .15); color: var(--warn); }
+  #syncBtn.err { background: rgba(255, 156, 147, .15); color: var(--bad); }
+
+  /* ---------- library ---------- */
+  main { max-width: 820px; margin: 0 auto; padding: 14px 14px 40px; }
   .search { position: relative; margin-bottom: 6px; }
-  .search input { font: inherit; width: 100%; padding: 11px 40px 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
-  .search input:focus { outline: 2px solid var(--accent); background: #fff; }
+  .search input { font: inherit; color: var(--ink); width: 100%; padding: 12px 42px 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--glass); }
+  .search input::placeholder { color: var(--muted); }
+  .search input:focus { outline: 2px solid var(--gold); outline-offset: -1px; }
   .search button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--muted); min-height: 36px; padding: 4px 10px; display: none; }
   #note { color: var(--muted); font-size: 14px; margin: 6px 2px 8px; min-height: 1em; white-space: pre-wrap; }
   #note.err { color: var(--bad); }
   #list { list-style: none; padding: 0; margin: 0; }
   #list li { border-bottom: 1px solid var(--line); }
-  #list li button { width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 14px 4px; display: flex; gap: 12px; align-items: baseline; min-height: 56px; }
-  #list li button:active { background: var(--soft); }
+  #list li button { width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 15px 6px; display: flex; gap: 12px; align-items: baseline; min-height: 58px; }
+  #list li button:active { background: var(--glass); }
   #list .t { font-weight: 560; flex: 1 1 auto; min-width: 0; }
   #list .m { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
-  mark { background: #fff1a8; color: inherit; border-radius: 3px; }
+  mark { background: rgba(243, 213, 138, .3); color: inherit; border-radius: 3px; }
   .empty { border: 1px dashed var(--line); border-radius: 14px; padding: 18px; margin-top: 10px; color: var(--muted); line-height: 1.45; }
   .empty b { color: var(--ink); } .empty button { margin-top: 12px; }
+  button.primary { background: var(--gold); color: var(--night); border-color: var(--gold); font-weight: 600; }
+  code { background: var(--glass); padding: 1px 5px; border-radius: 5px; font-size: .9em; }
   .count { color: var(--muted); font-size: 13px; margin: 14px 2px 0; }
-  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 28px; }
-  /* player (the proper player screen comes in slice 2) */
-  #player { display: none; } body.playing #player { display: block; } body.playing #library { display: none; }
-  #player .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
-  #player .bar b { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #back { display: none; } body.playing #back { display: inline-block; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 28px; opacity: .8; }
+
+  /* ---------- player ---------- */
+  #player { display: none; }
+  body.playing #player { display: block; } body.playing #library, body.playing #syncBtn { display: none; }
+  body.playing header .brand { display: none; }
+  #back { display: none; min-height: 40px; padding: 6px 12px; }
+  body.playing #back { display: inline-block; }
+  #pTitle { display: none; font-weight: 600; font-size: 18px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; }
+  body.playing #pTitle { display: block; }
+  .tools { display: none; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 14px; border-bottom: 1px solid var(--line); background: rgba(11, 26, 58, .55); }
+  body.playing .tools { display: flex; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: none; min-height: 40px; padding: 6px 13px; color: var(--muted); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--gold); color: var(--night); font-weight: 600; }
+  .size { display: inline-flex; align-items: center; gap: 2px; }
+  .size button { min-width: 44px; min-height: 40px; padding: 4px 10px; font-weight: 600; }
+  .size output { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink); font-size: 15px; }
+  .spacer { flex: 1 1 auto; }
+  #play { min-height: 40px; background: var(--glass2); }
+  .swatches { display: inline-flex; gap: 6px; align-items: center; }
+  .swatches button { width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid transparent; }
+  .swatches button.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--night) inset; }
+  .label { color: var(--muted); font-size: 13px; }
+  .stage { padding: 14px; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+  .page { background: var(--page); color: var(--page-ink); border-radius: 6px; padding: 14px 10px 24px; min-height: 60vh;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, .45), 0 0 0 1px rgba(0, 0, 0, .2); max-width: 1400px; margin: 0 auto; position: relative; }
+  .page .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #6b6b70; font-size: 15px; pointer-events: none; }
+  @media (max-width: 600px) {
+    .tools { padding: 8px 10px; gap: 6px; }
+    .stage { padding: 8px 6px; }
+    .page { padding: 10px 4px 18px; border-radius: 4px; }
+    .seg button { padding: 6px 10px; }
+    .swatches button { width: 24px; height: 24px; }
+    .swatches { gap: 5px; }
+  }
 </style>
 <script src="config.js"></script>
 <script src="alphatab/alphaTab.js"></script>
@@ -56,27 +108,35 @@
 <body>
 <header>
   <button id="back" aria-label="Back to library">◂ Library</button>
-  <span class="title" id="hTitle">Guitar Library</span>
+  <span class="brand">The <span>Music</span> Stand</span>
+  <span id="pTitle"></span>
   <button id="syncBtn" class="off">…</button>
 </header>
-<main>
-  <div id="library">
-    <div class="search">
-      <input id="q" type="search" placeholder="Search title, composer, book, tag…" autocomplete="off" aria-label="Search the library">
-      <button id="qClear" aria-label="Clear search">✕</button>
-    </div>
-    <div id="note"></div>
-    <ul id="list"></ul>
-    <div id="empty"></div>
-    <div class="count" id="count"></div>
-    <footer>App version 1 (slice 1) · your music stays in your Google Drive and on this device</footer>
+<div class="tools" id="tools">
+  <div class="seg" id="views" role="group" aria-label="What to show">
+    <button data-v="notes">Notes</button><button data-v="both">Both</button><button data-v="tab">Tab</button>
   </div>
-
-  <div id="player">
-    <div class="bar"><b id="pTitle"></b><button id="play">▶ Play</button></div>
-    <div id="score"></div>
+  <div class="size" role="group" aria-label="Music size">
+    <button id="smaller" aria-label="Smaller music">A−</button><output id="sizeOut">100%</output><button id="bigger" aria-label="Bigger music">A+</button>
   </div>
+  <span class="spacer"></span>
+  <button id="play">▶ Play</button>
+  <span class="swatchesWrap"><span class="label">Page </span><span class="swatches" id="swatches"></span></span>
+</div>
+<main id="library">
+  <div class="search">
+    <input id="q" type="search" placeholder="Search title, composer, book, tag…" autocomplete="off" aria-label="Search the library">
+    <button id="qClear" aria-label="Clear search">✕</button>
+  </div>
+  <div id="note"></div>
+  <ul id="list"></ul>
+  <div id="empty"></div>
+  <div class="count" id="count"></div>
+  <footer>The Music Stand · version 2 (slice 2) · your music stays in your Google Drive and on this device</footer>
 </main>
+<div id="player">
+  <div class="stage"><div class="page" id="page"><div class="loading" id="loading">Setting out the music…</div><div id="score"></div></div></div>
+</div>
 
 <script>
 const LIBRARY_FOLDER = 'Guitar Library';
@@ -84,7 +144,7 @@ const SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const $ = id => document.getElementById(id);
 const clientId = () => (window.CONFIG && CONFIG.clientId) || '';
-let tokenClient = null, api = null, syncing = false, syncError = '', pieces = [];
+let tokenClient = null, api = null, syncing = false, syncError = '', pieces = [], current = null;
 
 // ---------- storage on this device (IndexedDB) ----------
 const dbp = new Promise((res, rej) => {
@@ -117,10 +177,9 @@ function setupClient() {
     callback: r => {
       if (r.error) { syncError = 'Sign-in did not finish (' + (r.error_description || r.error) + ').'; return render(); }
       localStorage.token = JSON.stringify({ value: r.access_token, exp: Date.now() + (Number(r.expires_in || 3600) - 120) * 1000 });
-      localStorage.signedInOnce = '1';
       sync();
     },
-    error_callback: e => { syncError = 'Sign-in was closed or blocked. Tap the sync button to try again.'; render(); }
+    error_callback: () => { syncError = 'Sign-in was closed or blocked. Tap the sync button to try again.'; render(); }
   });
 }
 
@@ -158,8 +217,7 @@ async function sync() {
     if (!roots.length) throw new Error(`No folder named “${LIBRARY_FOLDER}” in your Google Drive yet. Create it (exactly that name), put piece folders inside, then sync again.`);
     const root = roots.sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime))[0];
     const folders = await listAll(`'${root.id}' in parents and mimeType='${FOLDER_MIME}'`);
-    // List the files of all piece folders, 20 folders per request
-    const files = [];
+    const files = [];                                   // files of all piece folders, 20 folders per request
     for (let i = 0; i < folders.length; i += 20) {
       const part = folders.slice(i, i + 20).map(f => `'${f.id}' in parents`).join(' or ');
       files.push(...await listAll(`(${part}) and (name='score.musicxml' or name='piece.json')`));
@@ -203,30 +261,28 @@ async function load() {
 const fold = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const html = s => (s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function highlight(text, words) {             // marks the search words in the visible text
-  let out = html(text); if (!words.length) return out;
+  if (!words.length) return html(text);
   const f = fold(text), hits = [];
   for (const w of words) { let i = f.indexOf(w); while (i >= 0) { hits.push([i, i + w.length]); i = f.indexOf(w, i + 1); } }
-  if (!hits.length) return out;
-  hits.sort((a, b) => a[0] - b[0]); out = ''; let pos = 0;
+  if (!hits.length) return html(text);
+  hits.sort((a, b) => a[0] - b[0]); let out = '', pos = 0;
   for (const [a, b] of hits) { if (a < pos) continue; out += html(text.slice(pos, a)) + '<mark>' + html(text.slice(a, b)) + '</mark>'; pos = b; }
   return out + html(text.slice(pos));
 }
 const metaLine = p => [p.info.composer && p.info.composer.replace(/\s*\(.*?\)\s*/g, ' ').trim(), p.info.time].filter(Boolean).join(' · ');
 
 function render() {
-  // sync button
   const b = $('syncBtn'), last = localStorage.lastSync;
-  b.className = ''; b.disabled = false;
+  b.disabled = false;
   if (syncing) { b.textContent = '⟳ Syncing…'; b.className = 'busy'; b.disabled = true; }
   else if (!navigator.onLine) { b.textContent = 'Offline · saved copy'; b.className = 'off'; }
   else if (syncError) { b.textContent = '⚠ Sync'; b.className = 'err'; }
   else if (!last) { b.textContent = 'Sign in to sync'; b.className = 'todo'; }
   else if (!savedToken()) { b.textContent = '⟳ Tap to sync · ' + ago(last); b.className = 'todo'; }
-  else { b.textContent = '✓ Synced ' + ago(last); }
+  else { b.textContent = '✓ Synced ' + ago(last); b.className = 'ok'; }
   b.title = last ? 'Last synced with Google Drive: ' + new Date(last).toLocaleString() : 'Not synced yet';
   if (syncError) note(syncError, true);
 
-  // list
   const raw = $('q').value.trim(), words = fold(raw).split(/\s+/).filter(Boolean);
   $('qClear').style.display = raw ? 'block' : 'none';
   const shown = pieces.filter(p => {
@@ -239,7 +295,7 @@ function render() {
   if (!pieces.length) {
     empty = localStorage.lastSync
       ? `<b>Your “${LIBRARY_FOLDER}” folder has no pieces yet.</b><br>Each piece is a folder inside it with a <code>score.musicxml</code> file (and optionally <code>piece.json</code>). Add one in Google Drive, then sync.`
-      : `<b>No music on this device yet.</b><br>The app copies your library from the “${LIBRARY_FOLDER}” folder in your Google Drive, so it works without internet afterwards.<br><button class="primary" id="firstSync">Sign in to Google and sync</button>`;
+      : `<b>The stage is empty.</b><br>The app copies your library from the “${LIBRARY_FOLDER}” folder in your Google Drive, so it works without internet afterwards.<br><button class="primary" id="firstSync">Sign in to Google and sync</button>`;
   } else if (!shown.length) empty = `No pieces match “${html(raw)}”.`;
   $('empty').innerHTML = empty; $('empty').className = empty ? 'empty' : '';
   const fs = $('firstSync'); if (fs) { fs.onclick = sync; fs.disabled = !navigator.onLine || syncing; }
@@ -257,26 +313,65 @@ $('q').oninput = render;
 $('qClear').onclick = () => { $('q').value = ''; render(); $('q').focus(); };
 $('syncBtn').onclick = sync;
 
-// ---------- player (simple for now; the full player screen is slice 2) ----------
+// ---------- player screen ----------
+// Size and page colour are remembered on this device; Notes/Both/Tab is remembered per piece.
+const SIZE_MIN = 0.5, SIZE_MAX = 2.5;
+const PAGES = [['#F8F4EA', 'Warm ivory'], ['#FBF8F1', 'Ivory paper'], ['#F5F6F2', 'Porcelain'], ['#F4F1EA', 'Soft linen'], ['#F3EDDC', 'Old manuscript']];
+const defaultSize = () => innerWidth < 600 ? 0.8 : innerWidth < 1100 ? 1.0 : 1.2;
+let size = Number(localStorage.size) || defaultSize();
+const viewOf = p => localStorage['view:' + p.id] || ({ notation: 'notes', notes: 'notes', both: 'both', tab: 'tab' }[p.info.defaultView] || 'both');
+
+function makeApi() {
+  api = new alphaTab.AlphaTabApi($('score'), {
+    core: { fontDirectory: 'alphatab/font/', useWorkers: false },
+    display: { scale: size, layoutMode: 'Page', staveProfile: 'Default' },
+    // scrollMode Off: following the music is built properly in slice 4
+    player: { enablePlayer: true, enableCursor: true, soundFont: 'alphatab/soundfont/sonivox.sf2', scrollMode: 'Off' }
+  });
+  api.playerStateChanged.on(e => { $('play').textContent = e.state === 1 ? '❚❚ Pause' : '▶ Play'; });
+  api.scoreLoaded.on(score => applyView(score));
+  api.renderStarted.on(() => { $('loading').style.display = 'flex'; });
+  api.renderFinished.on(() => { $('loading').style.display = 'none'; });
+}
+function applyView(score) {             // show standard notation, tab, or both on every staff
+  score = score || api.score; if (!score || !current) return;
+  const v = viewOf(current);
+  for (const t of score.tracks) for (const st of t.staves) {
+    st.showStandardNotation = v !== 'tab'; st.showTablature = v !== 'notes';
+    if (v !== 'notes' && !st.tuning?.length) st.showTablature = false;   // no guitar strings in the file: notes only
+  }
+  for (const b of $('views').children) b.classList.toggle('on', b.dataset.v === v);
+  if (api.score === score) api.renderScore(score, [0]);
+}
 function openPiece(p, fromHistory) {
   if (!p) return;
   if (!fromHistory) history.pushState({ piece: p.id }, '', '#' + encodeURIComponent(p.folder));
-  document.body.classList.add('playing'); $('pTitle').textContent = p.title; $('hTitle').textContent = '';
-  if (!api) {
-    api = new alphaTab.AlphaTabApi($('score'), {
-      core: { fontDirectory: 'alphatab/font/', useWorkers: false },
-      display: { scale: 1.0, layoutMode: 'Page', staveProfile: 'ScoreTab' },
-      // scrollMode Off: following the music is built properly in slice 4
-      player: { enablePlayer: true, enableCursor: true, soundFont: 'alphatab/soundfont/sonivox.sf2', scrollMode: 'Off' }
-    });
-    api.playerStateChanged.on(e => { $('play').textContent = e.state === 1 ? '❚❚ Pause' : '▶ Play'; });
-  }
+  current = p; document.body.classList.add('playing'); $('pTitle').textContent = p.title; document.title = p.title + ' · The Music Stand';
+  for (const b of $('views').children) b.classList.toggle('on', b.dataset.v === viewOf(p));
+  $('loading').style.display = 'flex';
+  if (!api) makeApi();
   api.stop(); api.load(new TextEncoder().encode(p.xml));
   scrollTo(0, 0);
 }
 function closePiece() {
-  api && api.stop(); document.body.classList.remove('playing'); $('hTitle').textContent = 'Guitar Library';
+  api && api.stop(); current = null; document.body.classList.remove('playing'); document.title = 'The Music Stand';
 }
+for (const b of $('views').children) b.onclick = () => { if (!current) return; localStorage['view:' + current.id] = b.dataset.v; applyView(); };
+function setSize(v) {
+  size = Math.max(SIZE_MIN, Math.min(SIZE_MAX, Math.round(v * 10) / 10)); localStorage.size = size;
+  $('sizeOut').textContent = Math.round(size * 100) + '%';
+  $('smaller').disabled = size <= SIZE_MIN; $('bigger').disabled = size >= SIZE_MAX;
+  if (api) { api.settings.display.scale = size; api.updateSettings(); api.render(); }
+}
+$('smaller').onclick = () => setSize(size - 0.1);
+$('bigger').onclick = () => setSize(size + 0.1);
+function setPage(c) {
+  localStorage.page = c; document.documentElement.style.setProperty('--page', c);
+  for (const b of $('swatches').children) b.classList.toggle('on', b.dataset.c === c);
+}
+$('swatches').innerHTML = PAGES.map(([c, n]) => `<button data-c="${c}" style="background:${c}" title="${n}" aria-label="Page colour: ${n}"></button>`).join('');
+$('swatches').onclick = e => { const b = e.target.closest('button[data-c]'); if (b) setPage(b.dataset.c); };
+
 $('back').onclick = () => history.state && history.state.piece ? history.back() : (history.replaceState(null, '', location.pathname), closePiece());
 addEventListener('popstate', e => {        // phone/tablet back button
   const p = e.state && e.state.piece && pieces.find(x => x.id === e.state.piece);
@@ -298,6 +393,7 @@ document.addEventListener('visibilitychange', () => {   // coming back to the ap
 setInterval(() => { if (!syncing) render(); }, 60000);  // keeps "Synced 5 min ago" current
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 if (location.hash) history.replaceState(null, '', location.pathname);
+setSize(size); setPage(localStorage.page || PAGES[0][0]);
 load().then(() => { render(); prepareGoogle(); if (navigator.onLine && savedToken()) sync(); });
 </script>
 </body>

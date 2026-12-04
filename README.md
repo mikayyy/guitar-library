@@ -1,4 +1,4 @@
-# Guitar Library
+# The Music Stand
 
 A private, offline sheet-music player for guitar (notation / tab / both, playback, page turns), installable from Chrome.
 
