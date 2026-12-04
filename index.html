@@ -92,6 +92,7 @@
   .stage { padding: 14px; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
   .page { background: var(--page); color: var(--page-ink); border-radius: 6px; padding: 14px 10px 24px; min-height: 60vh;
     box-shadow: 0 10px 40px rgba(0, 0, 0, .45), 0 0 0 1px rgba(0, 0, 0, .2); max-width: 1400px; margin: 0 auto; position: relative; }
+  .tabnote { display: none; color: #6b6b70; font-size: 12px; font-style: italic; text-align: right; padding: 0 8px; }
   .page .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #6b6b70; font-size: 15px; pointer-events: none; }
   @media (max-width: 600px) {
     .tools { padding: 8px 10px; gap: 6px; }
@@ -132,10 +133,10 @@
   <ul id="list"></ul>
   <div id="empty"></div>
   <div class="count" id="count"></div>
-  <footer>The Music Stand · version 2 (slice 2) · your music stays in your Google Drive and on this device</footer>
+  <footer>The Music Stand · version 2.1 (slice 2) · your music stays in your Google Drive and on this device</footer>
 </main>
 <div id="player">
-  <div class="stage"><div class="page" id="page"><div class="loading" id="loading">Setting out the music…</div><div id="score"></div></div></div>
+  <div class="stage"><div class="page" id="page"><div class="tabnote" id="tabNote">Tab worked out by the app (this score has none of its own)</div><div class="loading" id="loading">Setting out the music…</div><div id="score"></div></div></div>
 </div>
 
 <script>
@@ -323,24 +324,95 @@ const viewOf = p => localStorage['view:' + p.id] || ({ notation: 'notes', notes:
 
 function makeApi() {
   api = new alphaTab.AlphaTabApi($('score'), {
-    core: { fontDirectory: 'alphatab/font/', useWorkers: false },
+    // lazy loading off: the whole piece is drawn at once, so the touch-ups below see all of it
+    core: { fontDirectory: 'alphatab/font/', useWorkers: false, enableLazyLoading: false },
     display: { scale: size, layoutMode: 'Page', staveProfile: 'Default' },
     // scrollMode Off: following the music is built properly in slice 4
     player: { enablePlayer: true, enableCursor: true, soundFont: 'alphatab/soundfont/sonivox.sf2', scrollMode: 'Off' }
   });
   api.playerStateChanged.on(e => { $('play').textContent = e.state === 1 ? '❚❚ Pause' : '▶ Play'; });
-  api.scoreLoaded.on(score => applyView(score));
-  api.renderStarted.on(() => { $('loading').style.display = 'flex'; });
+  api.scoreLoaded.on(score => { fixJumps(score); addTab(score); applyView(score); });
+  api.renderStarted.on(() => { $('loading').textContent = 'Setting out the music…'; $('loading').style.display = 'flex'; });
   api.renderFinished.on(() => { $('loading').style.display = 'none'; });
+  api.postRenderFinished.on(nudgeJumpWords);
+  api.error.on(e => { $('loading').textContent = 'Couldn\'t draw this piece (' + (e && e.message || e) + ').'; $('loading').style.display = 'flex'; });
 }
+
+// "D.S. al Coda" / "D.C. al Fine" written as words: the reader only sees a plain D.S. / D.C.
+// If the piece has a Coda (or Fine), upgrade the jump so it prints in full and playback takes the jump.
+function fixJumps(score) {
+  const D = alphaTab.model.Direction, all = new Set();
+  for (const mb of score.masterBars) for (const d of mb.directions || []) all.add(d);
+  const hasCoda = all.has(D.TargetCoda) || all.has(D.JumpDaCoda), hasFine = all.has(D.TargetFine);
+  const upgrade = { [D.JumpDalSegno]: hasCoda ? D.JumpDalSegnoAlCoda : hasFine ? D.JumpDalSegnoAlFine : null,
+                    [D.JumpDaCapo]: hasCoda ? D.JumpDaCapoAlCoda : hasFine ? D.JumpDaCapoAlFine : null };
+  for (const mb of score.masterBars) for (const d of [...(mb.directions || [])]) {
+    if (upgrade[d] != null) { mb.directions.delete(d); mb.directions.add(upgrade[d]); }
+  }
+}
+
+// Tab for pieces that only have notes: pick a string and fret for every note (F14: the book's own tab always wins).
+// Guitar music is written an octave above how it sounds; a plain treble clef is read that way, and shown with the little 8 below.
+function addTab(score) {
+  const std = alphaTab.model.Tuning.getDefaultTuningFor(6).tunings;          // [64 E, 59 B, 55 G, 50 D, 45 A, 40 E]
+  for (const track of score.tracks) for (const st of track.staves) {
+    const notes = [];
+    for (const bar of st.bars) for (const v of bar.voices) for (const b of v.beats) for (const n of b.notes) notes.push(n);
+    if (st.isStringed || !notes.length || st.isPercussion) continue;
+    const plainTreble = st.bars.every(b => b.clef === alphaTab.model.Clef.G2 && b.clefOttava === alphaTab.model.Ottavia.Regular);
+    const shift = plainTreble && Math.min(...notes.map(n => n.realValue)) - 12 >= 40 ? -12 : 0;
+    const pitch = n => n.realValue + shift;
+    if (notes.some(n => pitch(n) < 40 || pitch(n) > 64 + 15)) continue;  // outside a guitar's range: leave as notes only
+    st.stringTuning = new alphaTab.model.Tuning('Guitar Standard Tuning', std.slice(), true);
+    if (shift) for (const b of st.bars) b.clefOttava = alphaTab.model.Ottavia._8vb;
+    const open = s => std[std.length - s];                                    // string 1 = low E … string 6 = high E
+    let hand = 1;                                                              // where the hand is on the neck
+    for (const bar of st.bars) for (const v of bar.voices) for (const b of v.beats) {
+      const used = new Set(), frets = [];
+      for (const n of [...b.notes].sort((x, y) => pitch(y) - pitch(x))) {      // highest note gets the highest free string
+        if (n.isTieDestination && n.tieOrigin && n.tieOrigin.string > 0) { n.string = n.tieOrigin.string; n.fret = n.tieOrigin.fret; used.add(n.string); continue; }
+        let best = null;
+        for (let s = 6; s >= 1; s--) {
+          const f = pitch(n) - open(s);
+          if (used.has(s) || f < 0 || f > 15) continue;
+          const cost = f === 0 ? 0 : Math.abs(f - hand) + f * 0.15;
+          if (!best || cost < best.cost) best = { s, f, cost };
+        }
+        if (!best) continue;
+        n.string = best.s; n.fret = best.f; used.add(best.s); if (best.f) frets.push(best.f);
+      }
+      if (frets.length) hand = Math.round(frets.reduce((a, c) => a + c, 0) / frets.length);
+    }
+    st.generatedTab = true;
+  }
+}
+
+// alphaTab ends jump words ("D.S.", "To Coda") at the bar line, where a Coda/Segno sign may sit: slide the words left to clear it.
+function nudgeJumpWords() {
+  const root = $('score');
+  const signs = [...root.querySelectorAll('text')].filter(t => /[-]/.test(t.textContent)).map(t => t.getBoundingClientRect());
+  for (const t of root.querySelectorAll('text')) {
+    if (!/^(D\.S\.|D\.C\.|To Coda|Da Coda|Fine|D\.S\.S\.)/.test(t.textContent)) continue;
+    const r = t.getBoundingClientRect();
+    for (const s of signs) {
+      if (s.left >= r.right + 4 || s.right <= r.left || s.bottom < r.top || s.top > r.bottom) continue;
+      const overlap = r.right - s.left + 6, unit = t.getBBox().width / r.width;   // screen pixels → drawing units
+      t.setAttribute('x', Number(t.getAttribute('x')) - overlap * unit); break;
+    }
+  }
+}
+
 function applyView(score) {             // show standard notation, tab, or both on every staff
   score = score || api.score; if (!score || !current) return;
-  const v = viewOf(current);
+  let v = viewOf(current);
+  const stringed = score.tracks.some(t => t.staves.some(st => st.isStringed));
+  if (!stringed && v !== 'notes') v = 'notes';                              // no tab possible: never hide everything
   for (const t of score.tracks) for (const st of t.staves) {
-    st.showStandardNotation = v !== 'tab'; st.showTablature = v !== 'notes';
-    if (v !== 'notes' && !st.tuning?.length) st.showTablature = false;   // no guitar strings in the file: notes only
+    st.showStandardNotation = v !== 'tab'; st.showTablature = v !== 'notes' && st.isStringed;
+    if (!st.showStandardNotation && !st.showTablature) st.showStandardNotation = true;
   }
-  for (const b of $('views').children) b.classList.toggle('on', b.dataset.v === v);
+  for (const b of $('views').children) { b.classList.toggle('on', b.dataset.v === v); b.disabled = b.dataset.v !== 'notes' && !stringed; }
+  $('tabNote').style.display = v !== 'notes' && score.tracks.some(t => t.staves.some(st => st.generatedTab)) ? 'block' : 'none';
   if (api.score === score) api.renderScore(score, [0]);
 }
 function openPiece(p, fromHistory) {
