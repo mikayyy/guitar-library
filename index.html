@@ -89,16 +89,32 @@
   .swatches button { width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid transparent; }
   .swatches button.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--night) inset; }
   .label { color: var(--muted); font-size: 13px; }
-  .stage { padding: 14px; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
-  .page { background: var(--page); color: var(--page-ink); border-radius: 6px; padding: 14px 10px 24px; min-height: 60vh;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, .45), 0 0 0 1px rgba(0, 0, 0, .2); max-width: 1400px; margin: 0 auto; position: relative; }
+  /* The player fills the screen; the music sits on one "sheet" that turns a screenful at a time (slice 3). */
+  body.playing { height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+  body.playing #player { flex: 1 1 auto; min-height: 0; display: flex; }
+  .stage { flex: 1 1 auto; min-height: 0; display: flex; padding: 12px 14px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .frame { position: relative; flex: 1 1 auto; min-height: 0; max-width: 1400px; margin: 0 auto; width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .page { position: absolute; inset: 0; overflow: hidden; background: var(--page); color: var(--page-ink); border-radius: 6px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, .45), 0 0 0 1px rgba(0, 0, 0, .2); }
+  .sheet { padding: 14px 10px 0; }
+  #mask { position: absolute; z-index: 5; left: 0; right: 0; height: 0; background: var(--page); pointer-events: none; }   /* hides a half-shown next line */
   #score svg { overflow: visible; }   /* stacked jump words may sit just above their line */
   .tabnote { display: none; color: #6b6b70; font-size: 12px; font-style: italic; text-align: right; padding: 0 8px; }
-  .page .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #6b6b70; font-size: 15px; pointer-events: none; }
+  .frame .loading { z-index: 1; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #6b6b70; font-size: 15px; pointer-events: none; }
+  /* tap zones: the outer 22% on each side; taps in the middle do nothing, so a page never turns by accident */
+  .edge { position: absolute; top: 0; bottom: 0; width: 22%; display: flex; align-items: center; pointer-events: none; z-index: 2; }
+  .edge.l { left: 0; justify-content: flex-start; } .edge.r { right: 0; justify-content: flex-end; }
+  .edge span { font-size: 34px; color: rgba(29, 29, 31, .5); padding: 0 10px; opacity: 0; transition: opacity .4s; }
+  .edge.hint span { opacity: 1; }
+  .edge.flash { background: linear-gradient(to var(--dir), transparent, rgba(243, 213, 138, .28)); }
+  .edge.l.flash { --dir: left; } .edge.r.flash { --dir: right; }
+  #pageNo { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; min-width: 48px; text-align: center; }
+  #toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); background: rgba(11, 26, 58, .88); color: var(--ink);
+    padding: 8px 14px; border-radius: 99px; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 3; white-space: nowrap; }
   @media (max-width: 600px) {
     .tools { padding: 8px 10px; gap: 6px; }
-    .stage { padding: 8px 6px; }
-    .page { padding: 10px 4px 18px; border-radius: 4px; }
+    .stage { padding: 6px; }
+    .page { border-radius: 4px; } .sheet { padding: 10px 4px 0; }
     .seg button { padding: 6px 10px; }
     .swatches button { width: 24px; height: 24px; }
     .swatches { gap: 5px; }
@@ -122,6 +138,7 @@
     <button id="smaller" aria-label="Smaller music">A−</button><output id="sizeOut">100%</output><button id="bigger" aria-label="Bigger music">A+</button>
   </div>
   <span class="spacer"></span>
+  <span id="pageNo" aria-live="polite"></span>
   <button id="play">▶ Play</button>
   <span class="swatchesWrap"><span class="label">Page </span><span class="swatches" id="swatches"></span></span>
 </div>
@@ -134,10 +151,15 @@
   <ul id="list"></ul>
   <div id="empty"></div>
   <div class="count" id="count"></div>
-  <footer>The Music Stand · version 2.2 (slice 2) · your music stays in your Google Drive and on this device</footer>
+  <footer>The Music Stand · version 3 (slice 3) · your music stays in your Google Drive and on this device</footer>
 </main>
 <div id="player">
-  <div class="stage"><div class="page" id="page"><div class="tabnote" id="tabNote">Tab worked out by the app (this score has none of its own)</div><div class="loading" id="loading">Setting out the music…</div><div id="score"></div></div></div>
+  <div class="stage"><div class="frame" id="frame">
+    <div class="page" id="page"><div class="sheet" id="sheet"><div class="tabnote" id="tabNote">Tab worked out by the app (this score has none of its own)</div><div id="score"></div><div id="pageEnd"></div></div><div id="mask"></div></div>
+    <div class="loading" id="loading">Setting out the music…</div>
+    <div class="edge l" id="edgeL"><span>‹</span></div><div class="edge r" id="edgeR"><span>›</span></div>
+    <div id="toast"></div>
+  </div></div>
 </div>
 
 <script>
@@ -338,7 +360,7 @@ function makeApi() {
   api.scoreLoaded.on(score => { fixJumps(score); addTab(score); applyView(score); });
   api.renderStarted.on(() => { $('loading').textContent = 'Setting out the music…'; $('loading').style.display = 'flex'; });
   api.renderFinished.on(() => { $('loading').style.display = 'none'; });
-  api.postRenderFinished.on(nudgeJumpWords);
+  api.postRenderFinished.on(() => { nudgeJumpWords(); computePages(); });
   api.error.on(e => { $('loading').textContent = 'Couldn\'t draw this piece (' + (e && e.message || e) + ').'; $('loading').style.display = 'flex'; });
 }
 
@@ -432,10 +454,78 @@ function openPiece(p, fromHistory) {
   current = p; document.body.classList.add('playing'); $('pTitle').textContent = p.title; document.title = p.title + ' · The Music Stand';
   for (const b of $('views').children) b.classList.toggle('on', b.dataset.v === viewOf(p));
   $('loading').style.display = 'flex';
+  turn = { starts: [0], firstSystem: [0], at: 0 }; $('page').scrollTop = 0; $('pageNo').textContent = '';
   if (!api) makeApi();
   api.stop(); api.load(new TextEncoder().encode(p.xml));
   scrollTo(0, 0);
+  for (const e of [$('edgeL'), $('edgeR')]) { e.classList.add('hint'); setTimeout(() => e.classList.remove('hint'), 1800); }
 }
+
+// ---------- page turns (slice 3) ----------
+// A "page" is as many whole lines of music as fit on the screen, so a turn never cuts a line in half.
+let turn = { starts: [0], firstSystem: [0], at: 0 };
+function computePages() {
+  if (!api || !current) return;
+  const pg = $('page'), H = pg.clientHeight, top0 = $('score').offsetTop;
+  const systems = (api.renderer.boundsLookup?.staffSystems || []).map(s => ({ y: top0 + s.realBounds.y, h: s.realBounds.h }));
+  const keepSystem = turn.firstSystem[turn.at] || 0;            // stay on the same music after a size or view change
+  const starts = [0], firstSystem = [0]; let top = 0;
+  systems.forEach((s, i) => {
+    if (s.y + s.h - top > H - 6 && s.y > top + 1) { top = Math.max(0, s.y - 14); starts.push(top); firstSystem.push(i); }
+  });
+  // room after the last line, so the last page also starts at the top of the screen
+  $('pageEnd').style.height = '0px';
+  $('pageEnd').style.height = Math.max(0, starts[starts.length - 1] + H - $('sheet').offsetHeight) + 'px';
+  let at = 0; firstSystem.forEach((f, i) => { if (f <= keepSystem) at = i; });
+  turn = { starts, firstSystem, at };
+  goTurn(at);
+}
+function goTurn(p, how) {
+  const n = turn.starts.length;
+  if (p < 0 || p >= n) { if (how) toast(p < 0 ? 'First page' : 'Last page'); return; }
+  turn.at = p; $('page').scrollTop = turn.starts[p];
+  const m = $('mask'), nextTop = turn.starts[p + 1];   // cover everything from the next page's first line down
+  if (nextTop != null) { m.style.top = nextTop + 'px'; m.style.height = $('page').clientHeight + 'px'; } else m.style.height = '0px';
+  $('pageNo').textContent = n > 1 ? `${p + 1} / ${n}` : '';
+  if (how) { const e = how > 0 ? $('edgeR') : $('edgeL'); e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 180); }
+}
+const nextPage = () => goTurn(turn.at + 1, 1), prevPage = () => goTurn(turn.at - 1, -1);
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, 1200); }
+
+// Tap the outer edge, or swipe anywhere. Taps in the middle, long presses and small wobbles do nothing.
+{
+  let down = null;
+  const fr = $('frame');
+  fr.addEventListener('pointerdown', e => { if (e.button === 0 || e.pointerType !== 'mouse') down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  fr.addEventListener('pointercancel', () => { down = null; });
+  fr.addEventListener('pointerup', e => {
+    if (!down) return;
+    const dx = e.clientX - down.x, dy = e.clientY - down.y, dt = performance.now() - down.t; down = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 1.3 * Math.abs(dy)) return dx < 0 ? nextPage() : prevPage();   // swipe left = next
+    if (Math.abs(dy) > 60 && Math.abs(dy) > 1.3 * Math.abs(dx)) return dy < 0 ? nextPage() : prevPage();   // swipe up = next
+    if (Math.hypot(dx, dy) < 14 && dt < 450) {
+      const r = fr.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+      if (x < 0.22) prevPage(); else if (x > 0.78) nextPage();
+    }
+  });
+  // mouse wheel / touchpad on the PC: one notch-ish = one page
+  let acc = 0, lock = 0;
+  fr.addEventListener('wheel', e => {
+    e.preventDefault(); const now = performance.now(); if (now < lock) return;
+    acc += e.deltaY; if (Math.abs(acc) < 40) return;
+    acc > 0 ? nextPage() : prevPage(); acc = 0; lock = now + 350;
+  }, { passive: false });
+}
+// Bluetooth page-turn pedals and keyboards send these keys
+addEventListener('keydown', e => {
+  if (!document.body.classList.contains('playing') || e.target.matches('input, textarea')) return;
+  const k = e.key || e.code;                                   // some pedals only send the key's code
+  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Space'].includes(k)) { e.preventDefault(); nextPage(); }
+  else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(k)) { e.preventDefault(); prevPage(); }
+  else if (k === 'Home') { e.preventDefault(); goTurn(0); }
+  else if (k === 'End') { e.preventDefault(); goTurn(turn.starts.length - 1); }
+});
+{ let h; addEventListener('resize', () => { clearTimeout(h); h = setTimeout(computePages, 150); }); }   // e.g. turning the tablet
 function closePiece() {
   api && api.stop(); current = null; document.body.classList.remove('playing'); document.title = 'The Music Stand';
 }
