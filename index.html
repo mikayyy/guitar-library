@@ -2,81 +2,91 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Guitar Library</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2d5b8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
-  :root { --ink: #1d1d1f; --muted: #6b6b70; --line: #d9d9de; --accent: #2d5b8a; --ok: #1e7b34; --bad: #b3261e; }
+  :root { --ink: #1d1d1f; --muted: #6b6b70; --line: #e2e2e6; --accent: #2d5b8a; --ok: #1e7b34; --bad: #b3261e; --soft: #f5f6f8; }
   * { box-sizing: border-box; }
-  body { margin: 0; color: var(--ink); font: 16px system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #fff; }
-  header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #fafafa; position: sticky; top: 0; z-index: 3; }
-  header b { font-size: 17px; } .pill { margin-left: auto; font-size: 13px; padding: 3px 10px; border-radius: 99px; background: #e8f3ea; color: var(--ok); }
-  .pill.off { background: #f3e8e8; color: var(--bad); }
-  main { max-width: 760px; margin: 0 auto; padding: 14px; }
-  section { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
-  h2 { font-size: 15px; margin: 0 0 8px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
-  button { font: inherit; padding: 9px 14px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); min-height: 42px; }
+  html, body { margin: 0; }
+  body { color: var(--ink); font: 17px system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #fff; }
+  header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top));
+    border-bottom: 1px solid var(--line); background: #fafafa; position: sticky; top: 0; z-index: 3; }
+  header .title { font-size: 19px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  button { font: inherit; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); min-height: 44px; cursor: pointer; }
   button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-  button:disabled { opacity: .45; }
-  input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; width: 100%; }
-  #status { margin-top: 8px; color: var(--muted); font-size: 14px; white-space: pre-wrap; } #status.err { color: var(--bad); }
-  ul { list-style: none; padding: 0; margin: 0; } li { padding: 9px 2px; border-bottom: 1px solid #eee; display: flex; gap: 10px; align-items: center; }
-  li:last-child { border-bottom: 0; } li .meta { color: var(--muted); font-size: 13px; margin-left: auto; }
-  li button { min-height: 36px; padding: 6px 12px; }
-  .checks li { border: 0; padding: 4px 0; } .y { color: var(--ok); } .n { color: var(--bad); } .q { color: var(--muted); }
-  #viewer { display: none; } #viewer.open { display: block; }
-  #viewer .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .hint { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+  button:disabled { opacity: .45; cursor: default; }
+  #syncBtn { margin-left: auto; font-size: 14px; min-height: 36px; padding: 5px 12px; border-radius: 99px; white-space: nowrap;
+    background: #e8f3ea; color: var(--ok); border-color: transparent; }
+  #syncBtn.busy { background: #e9eef5; color: var(--accent); }
+  #syncBtn.off { background: #eeeeef; color: var(--muted); }
+  #syncBtn.todo { background: #fff4e0; color: #8a5a00; }
+  #syncBtn.err { background: #f8e9e8; color: var(--bad); }
+  main { max-width: 820px; margin: 0 auto; padding: 12px 14px 40px; }
+  .search { position: relative; margin-bottom: 6px; }
+  .search input { font: inherit; width: 100%; padding: 11px 40px 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+  .search input:focus { outline: 2px solid var(--accent); background: #fff; }
+  .search button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--muted); min-height: 36px; padding: 4px 10px; display: none; }
+  #note { color: var(--muted); font-size: 14px; margin: 6px 2px 8px; min-height: 1em; white-space: pre-wrap; }
+  #note.err { color: var(--bad); }
+  #list { list-style: none; padding: 0; margin: 0; }
+  #list li { border-bottom: 1px solid var(--line); }
+  #list li button { width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 14px 4px; display: flex; gap: 12px; align-items: baseline; min-height: 56px; }
+  #list li button:active { background: var(--soft); }
+  #list .t { font-weight: 560; flex: 1 1 auto; min-width: 0; }
+  #list .m { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+  mark { background: #fff1a8; color: inherit; border-radius: 3px; }
+  .empty { border: 1px dashed var(--line); border-radius: 14px; padding: 18px; margin-top: 10px; color: var(--muted); line-height: 1.45; }
+  .empty b { color: var(--ink); } .empty button { margin-top: 12px; }
+  .count { color: var(--muted); font-size: 13px; margin: 14px 2px 0; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 28px; }
+  /* player (the proper player screen comes in slice 2) */
+  #player { display: none; } body.playing #player { display: block; } body.playing #library { display: none; }
+  #player .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  #player .bar b { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #back { display: none; } body.playing #back { display: inline-block; }
 </style>
 <script src="config.js"></script>
 <script src="alphatab/alphaTab.js"></script>
 </head>
 <body>
-<header><b>Guitar Library</b> <span class="info">v0 (slice 0)</span> <span class="pill" id="net">Online</span></header>
+<header>
+  <button id="back" aria-label="Back to library">◂ Library</button>
+  <span class="title" id="hTitle">Guitar Library</span>
+  <button id="syncBtn" class="off">…</button>
+</header>
 <main>
-  <section id="setupBox">
-    <h2>1 · One-time setup</h2>
-    <label for="clientId">Google Client ID (from your Google Cloud project)</label>
-    <div class="row" style="margin-top:6px"><input id="clientId" placeholder="1234…apps.googleusercontent.com"><button id="saveId">Save</button></div>
-    <p class="hint">Not a password: a Client ID is a public label for your app. Only your Google sign-in unlocks your Drive.</p>
-  </section>
-
-  <section>
-    <h2>2 · Copy the library from Drive</h2>
-    <div class="row">
-      <button id="signin" class="primary">Sign in to Google Drive</button>
-      <button id="sync" disabled>Copy library to this device</button>
+  <div id="library">
+    <div class="search">
+      <input id="q" type="search" placeholder="Search title, composer, book, tag…" autocomplete="off" aria-label="Search the library">
+      <button id="qClear" aria-label="Clear search">✕</button>
     </div>
-    <div id="status">Looks for a Drive folder named “Guitar Library Test”.</div>
-  </section>
+    <div id="note"></div>
+    <ul id="list"></ul>
+    <div id="empty"></div>
+    <div class="count" id="count"></div>
+    <footer>App version 1 (slice 1) · your music stays in your Google Drive and on this device</footer>
+  </div>
 
-  <section>
-    <h2>3 · On this device</h2>
-    <ul id="list"><li class="q">Nothing copied yet.</li></ul>
-    <p class="hint" id="synced"></p>
-  </section>
-
-  <section id="viewer">
-    <div class="bar"><b id="vTitle"></b><button id="play" style="margin-left:auto">▶ Play</button><button id="close">Close</button></div>
+  <div id="player">
+    <div class="bar"><b id="pTitle"></b><button id="play">▶ Play</button></div>
     <div id="score"></div>
-  </section>
-
-  <section>
-    <h2>Test checklist</h2>
-    <ul class="checks" id="checks"></ul>
-  </section>
+  </div>
 </main>
 
 <script>
-const FOLDER = 'Guitar Library Test';
+const LIBRARY_FOLDER = 'Guitar Library';
 const SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
+const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const $ = id => document.getElementById(id);
-let token = null, tokenClient = null, api = null;
+const clientId = () => (window.CONFIG && CONFIG.clientId) || '';
+let tokenClient = null, api = null, syncing = false, syncError = '', pieces = [];
 
-// ---------- small storage on the device (IndexedDB) ----------
+// ---------- storage on this device (IndexedDB) ----------
 const dbp = new Promise((res, rej) => {
   const r = indexedDB.open('guitar-library', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('pieces', { keyPath: 'id' });
@@ -87,138 +97,208 @@ const idb = (mode, op) => dbp.then(db => new Promise((res, rej) => {
 }));
 const allPieces = () => idb('readonly', s => s.getAll());
 const putPiece = p => idb('readwrite', s => s.put(p));
-const clearPieces = () => idb('readwrite', s => s.clear());
+const deletePiece = id => idb('readwrite', s => s.delete(id));
 
-// ---------- status helpers ----------
-function say(msg, err) { $('status').textContent = msg; $('status').classList.toggle('err', !!err); }
-const clientId = () => (window.CONFIG && CONFIG.clientId) || localStorage.clientId || '';
-function updateNet() { const on = navigator.onLine; $('net').textContent = on ? 'Online' : 'Offline'; $('net').classList.toggle('off', !on); refreshChecks(); }
-addEventListener('online', () => { updateNet(); prepareGoogle(); }); addEventListener('offline', updateNet);
-
-// ---------- Google sign-in (Google Identity Services, token model) ----------
-// Loaded ahead of time when online, so the sign-in popup opens straight from the button tap.
-function prepareGoogle() {
-  if (tokenClient || !navigator.onLine || !clientId()) return;
-  const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
-  s.onload = () => {
-    tokenClient = google.accounts.oauth2.initTokenClient({
-      client_id: clientId(), scope: SCOPE,
-      callback: r => {
-        if (r.error) return say('Sign-in did not finish: ' + (r.error_description || r.error), true);
-        token = r.access_token; $('sync').disabled = false; say('Signed in. Now tap “Copy library to this device”.'); refreshChecks();
-      },
-      error_callback: e => say('Sign-in closed or blocked: ' + (e.message || e.type), true)
-    });
-  };
-  s.onerror = () => say('Could not reach Google sign-in.', true);
-  document.head.appendChild(s);
+// ---------- Google sign-in ----------
+// The sign-in lasts about an hour. While it's fresh the app syncs by itself; after that, one tap on the sync button.
+function savedToken() {
+  try { const t = JSON.parse(localStorage.token || 'null'); return t && t.exp > Date.now() ? t.value : null; } catch (e) { return null; }
 }
-$('signin').onclick = () => {
-  if (!clientId()) return say('Paste and save the Client ID first (step 1).', true);
-  if (!navigator.onLine) return say('You are offline. Sign-in needs the internet; your copied pieces still work below.', true);
-  if (!tokenClient) { prepareGoogle(); return say('Still loading Google sign-in. Tap again in a second.'); }
-  tokenClient.requestAccessToken();
-};
+function forgetToken() { localStorage.removeItem('token'); }
+function prepareGoogle() {
+  if (tokenClient || !navigator.onLine || !clientId() || window.google && google.accounts) return setupClient();
+  const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+  s.onload = setupClient; document.head.appendChild(s);
+}
+function setupClient() {
+  if (tokenClient || !(window.google && google.accounts)) return;
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: clientId(), scope: SCOPE,
+    callback: r => {
+      if (r.error) { syncError = 'Sign-in did not finish (' + (r.error_description || r.error) + ').'; return render(); }
+      localStorage.token = JSON.stringify({ value: r.access_token, exp: Date.now() + (Number(r.expires_in || 3600) - 120) * 1000 });
+      localStorage.signedInOnce = '1';
+      sync();
+    },
+    error_callback: e => { syncError = 'Sign-in was closed or blocked. Tap the sync button to try again.'; render(); }
+  });
+}
 
-// ---------- Drive (read-only) ----------
+// ---------- Google Drive (read-only) ----------
 async function drive(path, params) {
   const u = new URL('https://www.googleapis.com/drive/v3/' + path);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
-  const r = await fetch(u, { headers: { Authorization: 'Bearer ' + token } });
-  if (r.status === 401) { token = null; $('sync').disabled = true; throw new Error('Sign-in expired. Tap “Sign in” again.'); }
-  if (!r.ok) throw new Error('Drive said ' + r.status + ': ' + (await r.text()).slice(0, 300));
+  const r = await fetch(u, { headers: { Authorization: 'Bearer ' + savedToken() } });
+  if (r.status === 401) { forgetToken(); throw new Error('needsSignIn'); }
+  if (!r.ok) throw new Error('Google Drive answered ' + r.status + '. Try again in a minute.');
   return params.alt === 'media' ? r.text() : r.json();
 }
 const esc = s => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-const list = q => drive('files', { q: q + ' and trashed=false', fields: 'files(id,name,mimeType,modifiedTime)', pageSize: '200' }).then(j => j.files);
-const FOLDER_MIME = 'application/vnd.google-apps.folder';
-
-$('sync').onclick = async () => {
-  $('sync').disabled = true; const t0 = performance.now();
-  try {
-    say('Looking for “' + FOLDER + '”…');
-    const roots = await list(`name='${esc(FOLDER)}' and mimeType='${FOLDER_MIME}'`);
-    if (!roots.length) throw new Error('No folder named “' + FOLDER + '” in your Drive.');
-    const folders = (await list(`'${roots[0].id}' in parents and mimeType='${FOLDER_MIME}'`));
-    const pieces = [];
-    for (const f of folders) {
-      say('Copying ' + f.name + '…');
-      const files = await list(`'${f.id}' in parents`);
-      const score = files.find(x => x.name === 'score.musicxml'), meta = files.find(x => x.name === 'piece.json');
-      if (!score) continue;
-      const xml = await drive('files/' + score.id, { alt: 'media' });
-      let info = {}; if (meta) { try { info = JSON.parse(await drive('files/' + meta.id, { alt: 'media' })); } catch (e) { info = {}; } }
-      pieces.push({ id: f.id, folder: f.name, title: info.title || f.name, info, xml, modified: score.modifiedTime });
-    }
-    await clearPieces(); for (const p of pieces) await putPiece(p);
-    localStorage.lastSync = new Date().toISOString();
-    if (navigator.storage && navigator.storage.persist) localStorage.persisted = await navigator.storage.persist();
-    say('Copied ' + pieces.length + ' piece(s) in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s. Now try airplane mode.');
-    await showList();
-  } catch (e) { say(e.message, true); }
-  $('sync').disabled = !token;
-};
-
-// ---------- the list and the viewer (works offline) ----------
-async function showList() {
-  const ps = (await allPieces()).sort((a, b) => a.title.localeCompare(b.title));
-  $('list').innerHTML = ps.length ? '' : '<li class="q">Nothing copied yet.</li>';
-  for (const p of ps) {
-    const li = document.createElement('li');
-    li.innerHTML = `<span></span><span class="meta"></span><button>Open</button>`;
-    li.children[0].textContent = p.title; li.children[1].textContent = p.info.composer || '';
-    li.querySelector('button').onclick = () => openPiece(p);
-    $('list').appendChild(li);
-  }
-  $('synced').textContent = localStorage.lastSync ? 'Last copied from Drive: ' + new Date(localStorage.lastSync).toLocaleString() : '';
-  refreshChecks();
+async function listAll(q) {
+  const out = []; let pageToken;
+  do {
+    const p = { q: q + ' and trashed=false', fields: 'nextPageToken,files(id,name,mimeType,modifiedTime,parents)', pageSize: '1000' };
+    if (pageToken) p.pageToken = pageToken;
+    const j = await drive('files', p); out.push(...j.files); pageToken = j.nextPageToken;
+  } while (pageToken);
+  return out;
 }
-function openPiece(p) {
-  $('viewer').classList.add('open'); $('vTitle').textContent = p.title;
+
+// ---------- sync: copy new and changed pieces, remove deleted ones ----------
+async function sync() {
+  if (syncing) return;
+  if (!navigator.onLine) return render();
+  if (!savedToken()) {                     // needs a (quick) Google sign-in first; it calls sync() when done
+    if (!tokenClient) { prepareGoogle(); syncError = 'Still loading Google sign-in. Tap again in a second.'; return render(); }
+    syncError = ''; return tokenClient.requestAccessToken();
+  }
+  syncing = true; syncError = ''; note(''); render();
+  try {
+    const roots = await listAll(`name='${esc(LIBRARY_FOLDER)}' and mimeType='${FOLDER_MIME}' and 'me' in owners`);
+    if (!roots.length) throw new Error(`No folder named “${LIBRARY_FOLDER}” in your Google Drive yet. Create it (exactly that name), put piece folders inside, then sync again.`);
+    const root = roots.sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime))[0];
+    const folders = await listAll(`'${root.id}' in parents and mimeType='${FOLDER_MIME}'`);
+    // List the files of all piece folders, 20 folders per request
+    const files = [];
+    for (let i = 0; i < folders.length; i += 20) {
+      const part = folders.slice(i, i + 20).map(f => `'${f.id}' in parents`).join(' or ');
+      files.push(...await listAll(`(${part}) and (name='score.musicxml' or name='piece.json')`));
+    }
+    const old = new Map((await allPieces()).map(p => [p.id, p]));
+    let added = 0, updated = 0, removed = 0; const skipped = [];
+    for (const f of folders) {
+      const mine = files.filter(x => x.parents && x.parents.includes(f.id));
+      const score = mine.find(x => x.name === 'score.musicxml'), meta = mine.find(x => x.name === 'piece.json');
+      if (!score) { skipped.push(f.name); continue; }
+      const prev = old.get(f.id); old.delete(f.id);
+      const metaTime = meta ? meta.modifiedTime : null;
+      if (prev && prev.scoreModified === score.modifiedTime && prev.metaModified === metaTime && prev.folder === f.name) continue;
+      note('Copying ' + f.name + '…');
+      const xml = await drive('files/' + score.id, { alt: 'media' });
+      let info = {};
+      if (meta) { try { info = JSON.parse(await drive('files/' + meta.id, { alt: 'media' })); } catch (e) { info = {}; } }
+      await putPiece({ id: f.id, folder: f.name, title: info.title || prettify(f.name), info, xml,
+                       scoreModified: score.modifiedTime, metaModified: metaTime });
+      prev ? updated++ : added++;
+    }
+    for (const id of old.keys()) { await deletePiece(id); removed++; }   // folders gone from Drive
+    localStorage.lastSync = new Date().toISOString();
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    const changes = [added && `${added} new`, updated && `${updated} updated`, removed && `${removed} removed`].filter(Boolean);
+    note((changes.length ? 'Synced: ' + changes.join(', ') + '.' : 'Up to date.') +
+         (skipped.length ? `\nSkipped (no score.musicxml inside): ${skipped.join(', ')}` : ''));
+  } catch (e) {
+    if (e.message === 'needsSignIn') syncError = 'Your Google sign-in ran out. Tap the sync button to sign in again.';
+    else if (e instanceof TypeError) syncError = 'Couldn\'t reach Google Drive. Your saved copy still works.';
+    else syncError = e.message;
+  }
+  syncing = false; await load(); render();
+}
+const prettify = s => s.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+// ---------- library screen ----------
+async function load() {
+  pieces = (await allPieces()).sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' }));
+}
+const fold = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const html = s => (s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function highlight(text, words) {             // marks the search words in the visible text
+  let out = html(text); if (!words.length) return out;
+  const f = fold(text), hits = [];
+  for (const w of words) { let i = f.indexOf(w); while (i >= 0) { hits.push([i, i + w.length]); i = f.indexOf(w, i + 1); } }
+  if (!hits.length) return out;
+  hits.sort((a, b) => a[0] - b[0]); out = ''; let pos = 0;
+  for (const [a, b] of hits) { if (a < pos) continue; out += html(text.slice(pos, a)) + '<mark>' + html(text.slice(a, b)) + '</mark>'; pos = b; }
+  return out + html(text.slice(pos));
+}
+const metaLine = p => [p.info.composer && p.info.composer.replace(/\s*\(.*?\)\s*/g, ' ').trim(), p.info.time].filter(Boolean).join(' · ');
+
+function render() {
+  // sync button
+  const b = $('syncBtn'), last = localStorage.lastSync;
+  b.className = ''; b.disabled = false;
+  if (syncing) { b.textContent = '⟳ Syncing…'; b.className = 'busy'; b.disabled = true; }
+  else if (!navigator.onLine) { b.textContent = 'Offline · saved copy'; b.className = 'off'; }
+  else if (syncError) { b.textContent = '⚠ Sync'; b.className = 'err'; }
+  else if (!last) { b.textContent = 'Sign in to sync'; b.className = 'todo'; }
+  else if (!savedToken()) { b.textContent = '⟳ Tap to sync · ' + ago(last); b.className = 'todo'; }
+  else { b.textContent = '✓ Synced ' + ago(last); }
+  b.title = last ? 'Last synced with Google Drive: ' + new Date(last).toLocaleString() : 'Not synced yet';
+  if (syncError) note(syncError, true);
+
+  // list
+  const raw = $('q').value.trim(), words = fold(raw).split(/\s+/).filter(Boolean);
+  $('qClear').style.display = raw ? 'block' : 'none';
+  const shown = pieces.filter(p => {
+    const hay = fold([p.title, p.folder, p.info.composer, p.info.arranger, p.info.source, p.info.key, p.info.time, (p.info.tags || []).join(' ')].join(' '));
+    return words.every(w => hay.includes(w));
+  });
+  $('list').innerHTML = shown.map(p => `<li><button data-id="${html(p.id)}"><span class="t">${highlight(p.title, words)}</span><span class="m">${highlight(metaLine(p), words)}</span></button></li>`).join('');
+  $('count').textContent = pieces.length ? (raw ? `${shown.length} of ${pieces.length} pieces` : `${pieces.length} piece${pieces.length === 1 ? '' : 's'} on this device`) : '';
+  let empty = '';
+  if (!pieces.length) {
+    empty = localStorage.lastSync
+      ? `<b>Your “${LIBRARY_FOLDER}” folder has no pieces yet.</b><br>Each piece is a folder inside it with a <code>score.musicxml</code> file (and optionally <code>piece.json</code>). Add one in Google Drive, then sync.`
+      : `<b>No music on this device yet.</b><br>The app copies your library from the “${LIBRARY_FOLDER}” folder in your Google Drive, so it works without internet afterwards.<br><button class="primary" id="firstSync">Sign in to Google and sync</button>`;
+  } else if (!shown.length) empty = `No pieces match “${html(raw)}”.`;
+  $('empty').innerHTML = empty; $('empty').className = empty ? 'empty' : '';
+  const fs = $('firstSync'); if (fs) { fs.onclick = sync; fs.disabled = !navigator.onLine || syncing; }
+}
+function ago(iso) {
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (m < 1) return 'just now'; if (m < 60) return m + ' min ago';
+  const h = Math.round(m / 60); if (h < 24) return h + ' h ago';
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+function note(msg, err) { $('note').textContent = msg; $('note').classList.toggle('err', !!err); }
+
+$('list').onclick = e => { const btn = e.target.closest('button[data-id]'); if (btn) openPiece(pieces.find(p => p.id === btn.dataset.id)); };
+$('q').oninput = render;
+$('qClear').onclick = () => { $('q').value = ''; render(); $('q').focus(); };
+$('syncBtn').onclick = sync;
+
+// ---------- player (simple for now; the full player screen is slice 2) ----------
+function openPiece(p, fromHistory) {
+  if (!p) return;
+  if (!fromHistory) history.pushState({ piece: p.id }, '', '#' + encodeURIComponent(p.folder));
+  document.body.classList.add('playing'); $('pTitle').textContent = p.title; $('hTitle').textContent = '';
   if (!api) {
     api = new alphaTab.AlphaTabApi($('score'), {
       core: { fontDirectory: 'alphatab/font/', useWorkers: false },
       display: { scale: 1.0, layoutMode: 'Page', staveProfile: 'ScoreTab' },
-      // scrollMode Off: following the music is built properly in slice 4 (on this test screen it jumped to the bottom)
+      // scrollMode Off: following the music is built properly in slice 4
       player: { enablePlayer: true, enableCursor: true, soundFont: 'alphatab/soundfont/sonivox.sf2', scrollMode: 'Off' }
     });
     api.playerStateChanged.on(e => { $('play').textContent = e.state === 1 ? '❚❚ Pause' : '▶ Play'; });
-    api.renderFinished.on(() => { localStorage.opened = '1'; refreshChecks(); });
   }
   api.stop(); api.load(new TextEncoder().encode(p.xml));
-  $('viewer').scrollIntoView({ behavior: 'smooth' });
+  scrollTo(0, 0);
 }
-// iPhone: by default web sound is muted by the silent switch; "playback" makes it behave like a music app.
+function closePiece() {
+  api && api.stop(); document.body.classList.remove('playing'); $('hTitle').textContent = 'Guitar Library';
+}
+$('back').onclick = () => history.state && history.state.piece ? history.back() : (history.replaceState(null, '', location.pathname), closePiece());
+addEventListener('popstate', e => {        // phone/tablet back button
+  const p = e.state && e.state.piece && pieces.find(x => x.id === e.state.piece);
+  p ? openPiece(p, true) : closePiece();
+});
+// iPhone: without this the silent switch mutes web sound; "playback" makes it behave like a music app.
 if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch (e) { /* older iOS */ } }
 $('play').onclick = () => {
   if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch (e) {} }
-  api && api.playPause(); localStorage.played = '1'; refreshChecks();
+  api && api.playPause();
 };
-$('close').onclick = () => { api && api.stop(); $('viewer').classList.remove('open'); };
-
-// ---------- checklist ----------
-async function refreshChecks() {
-  const n = (await allPieces().catch(() => [])).length;
-  const installed = matchMedia('(display-mode: standalone)').matches;
-  const sw = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
-  const rows = [
-    [!!clientId(), 'Client ID saved'],
-    [!!token || !!localStorage.lastSync, 'Signed in to Google at least once'],
-    [n > 0, `Pieces stored on this device: ${n}`],
-    [sw, 'Offline helper ready (reload once if this stays ✗)'],
-    [installed, 'Opened as an installed app (Chrome menu → Add to Home screen / Install app)'],
-    [!!localStorage.opened, 'Opened a piece'],
-    [!navigator.onLine && n > 0, 'Working offline right now (turn on airplane mode, then reopen the app)'],
-  ];
-  $('checks').innerHTML = rows.map(([ok, t]) => `<li><span class="${ok ? 'y' : 'n'}">${ok ? '✓' : '✗'}</span> ${t}</li>`).join('');
-}
 
 // ---------- start ----------
-$('clientId').value = clientId();
-$('saveId').onclick = () => { localStorage.clientId = $('clientId').value.trim(); tokenClient = null; say('Saved.'); prepareGoogle(); refreshChecks(); };
-if (window.CONFIG && CONFIG.clientId) $('setupBox').style.display = 'none';
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(refreshChecks);
-updateNet(); showList(); prepareGoogle();
+addEventListener('online', () => { prepareGoogle(); render(); if (savedToken()) sync(); });
+addEventListener('offline', render);
+document.addEventListener('visibilitychange', () => {   // coming back to the app: sync if it's been a while
+  if (document.visibilityState === 'visible' && navigator.onLine && savedToken() && Date.now() - new Date(localStorage.lastSync || 0) > 10 * 60000) sync();
+});
+setInterval(() => { if (!syncing) render(); }, 60000);  // keeps "Synced 5 min ago" current
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if (location.hash) history.replaceState(null, '', location.pathname);
+load().then(() => { render(); prepareGoogle(); if (navigator.onLine && savedToken()) sync(); });
 </script>
 </body>
 </html>
