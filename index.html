@@ -84,7 +84,18 @@
   .size button { min-width: 44px; min-height: 40px; padding: 4px 10px; font-weight: 600; }
   .size output { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink); font-size: 15px; }
   .spacer { flex: 1 1 auto; }
-  #play { min-height: 40px; background: var(--glass2); }
+  #play { min-height: 40px; background: var(--glass2); min-width: 96px; }
+  #restart { min-height: 40px; min-width: 44px; padding: 4px 10px; }
+  .speed { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
+  .speed select { font: inherit; font-size: 15px; color: var(--ink); background: var(--glass); border: 1px solid var(--line); border-radius: 10px;
+    min-height: 40px; padding: 4px 8px; }
+  .speed select option { color: #111; }
+  /* playback (slice 4): a soft stage-light band on the bar being played, a thin line at the beat, the sounding notes in blue */
+  #score .at-cursors { z-index: 4 !important; }
+  #score .at-cursor-bar { background: rgba(243, 213, 138, .32); }
+  #score .at-cursor-beat { background: rgba(30, 58, 110, .75); width: 3px; }
+  #score .at-highlight * { fill: #1F5FD1; stroke: #1F5FD1; }
+  #score .at-selection div { background: rgba(30, 58, 110, .1); }
   .swatches { display: inline-flex; gap: 6px; align-items: center; }
   .swatches button { width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid transparent; }
   .swatches button.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--night) inset; }
@@ -118,6 +129,11 @@
     .seg button { padding: 6px 10px; }
     .swatches button { width: 24px; height: 24px; }
     .swatches { gap: 5px; }
+    /* phone: keep the toolbar to two rows. One page-colour dot (tap it for the next colour); "Speed" shown by the menu itself */
+    .swatches button:not(.on) { display: none; }
+    .swatchesWrap .label, .speed span { display: none; }
+    #play { min-width: 84px; padding: 6px 10px; } #restart { min-width: 40px; padding: 4px 8px; }
+    #pageNo { min-width: 36px; }
   }
 </style>
 <script src="config.js"></script>
@@ -139,7 +155,9 @@
   </div>
   <span class="spacer"></span>
   <span id="pageNo" aria-live="polite"></span>
+  <button id="restart" aria-label="Back to the start" title="Back to the start">⏮</button>
   <button id="play">▶ Play</button>
+  <label class="speed"><span>Speed</span> <select id="speed" aria-label="Playback speed"></select></label>
   <span class="swatchesWrap"><span class="label">Page </span><span class="swatches" id="swatches"></span></span>
 </div>
 <main id="library">
@@ -151,7 +169,7 @@
   <ul id="list"></ul>
   <div id="empty"></div>
   <div class="count" id="count"></div>
-  <footer>The Music Stand · version 3 (slice 3) · your music stays in your Google Drive and on this device</footer>
+  <footer>The Music Stand · version 4 (slice 4) · your music stays in your Google Drive and on this device</footer>
 </main>
 <div id="player">
   <div class="stage"><div class="frame" id="frame">
@@ -350,13 +368,15 @@ function makeApi() {
     // lazy loading off: the whole piece is drawn at once, so the touch-ups below see all of it
     core: { fontDirectory: 'alphatab/font/', useWorkers: false, enableLazyLoading: false },
     display: { scale: size, layoutMode: 'Page', staveProfile: 'Default' },
-    // scrollMode Off: following the music is built properly in slice 4
-    player: { enablePlayer: true, enableCursor: true, soundFont: 'alphatab/soundfont/sonivox.sf2', scrollMode: 'Off' }
+    // scrollMode Off: the app turns whole pages itself (followPlayback). Taps never move the playback (they turn pages).
+    player: { enablePlayer: true, enableCursor: true, enableElementHighlighting: true, soundFont: 'alphatab/soundfont/sonivox.sf2', scrollMode: 'Off',
+              enableSeekToClick: false, enablePlaybackRangeSelection: false }
   });
   // Jump words (D.S. al Coda, To Coda, Fine…): smaller and italic, as in printed music. The Segno/Coda signs stay full size.
   api.settings.display.resources.elementFonts.set(alphaTab.NotationElement.EffectDirections, new alphaTab.model.Font('Georgia, serif', 11, alphaTab.model.FontStyle.Italic));
   api.updateSettings();
-  api.playerStateChanged.on(e => { $('play').textContent = e.state === 1 ? '❚❚ Pause' : '▶ Play'; });
+  api.playerStateChanged.on(e => { $('play').textContent = e.state === 1 ? '❚❚ Pause' : '▶ Play'; if (e.state === 1) playPage = null; });
+  api.playedBeatChanged.on(followPlayback);
   api.scoreLoaded.on(score => { fixJumps(score); addTab(score); applyView(score); });
   api.renderStarted.on(() => { $('loading').textContent = 'Setting out the music…'; $('loading').style.display = 'flex'; });
   api.renderFinished.on(() => { $('loading').style.display = 'none'; });
@@ -456,7 +476,7 @@ function openPiece(p, fromHistory) {
   $('loading').style.display = 'flex';
   turn = { starts: [0], firstSystem: [0], at: 0 }; $('page').scrollTop = 0; $('pageNo').textContent = '';
   if (!api) makeApi();
-  api.stop(); api.load(new TextEncoder().encode(p.xml));
+  api.stop(); playPage = null; showSpeed(); api.load(new TextEncoder().encode(p.xml));
   scrollTo(0, 0);
   for (const e of [$('edgeL'), $('edgeR')]) { e.classList.add('hint'); setTimeout(() => e.classList.remove('hint'), 1800); }
 }
@@ -490,6 +510,19 @@ function goTurn(p, how) {
   if (how) { const e = how > 0 ? $('edgeR') : $('edgeL'); e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 180); }
 }
 const nextPage = () => goTurn(turn.at + 1, 1), prevPage = () => goTurn(turn.at - 1, -1);
+
+// During playback the page turns by itself when the music reaches a line on another page (also back, for repeats).
+// It only turns when the playing page changes, so you can still look ahead or back by hand while it plays.
+let playPage = null;
+function followPlayback(beat) {
+  if (!api || !current || api.playerState !== 1) return;
+  const look = api.renderer.boundsLookup, b = look && look.findBeat(beat);
+  if (!b) return;
+  const sys = look.staffSystems.indexOf(b.barBounds.masterBarBounds.staffSystemBounds);
+  if (sys < 0) return;
+  let p = 0; turn.firstSystem.forEach((f, i) => { if (f <= sys) p = i; });
+  if (p !== playPage) { playPage = p; if (p !== turn.at) goTurn(p); }
+}
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, 1200); }
 
 // Tap the outer edge, or swipe anywhere. Taps in the middle, long presses and small wobbles do nothing.
@@ -518,7 +551,7 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.opacity
 }
 // Bluetooth page-turn pedals and keyboards send these keys
 addEventListener('keydown', e => {
-  if (!document.body.classList.contains('playing') || e.target.matches('input, textarea')) return;
+  if (!document.body.classList.contains('playing') || e.target.matches('input, textarea, select')) return;
   const k = e.key || e.code;                                   // some pedals only send the key's code
   if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Space'].includes(k)) { e.preventDefault(); nextPage(); }
   else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(k)) { e.preventDefault(); prevPage(); }
@@ -543,7 +576,11 @@ function setPage(c) {
   for (const b of $('swatches').children) b.classList.toggle('on', b.dataset.c === c);
 }
 $('swatches').innerHTML = PAGES.map(([c, n]) => `<button data-c="${c}" style="background:${c}" title="${n}" aria-label="Page colour: ${n}"></button>`).join('');
-$('swatches').onclick = e => { const b = e.target.closest('button[data-c]'); if (b) setPage(b.dataset.c); };
+$('swatches').onclick = e => {               // tapping the colour already chosen moves to the next one (the phone shows only that dot)
+  const b = e.target.closest('button[data-c]'); if (!b) return;
+  const i = PAGES.findIndex(([c]) => c === b.dataset.c);
+  setPage(b.classList.contains('on') ? PAGES[(i + 1) % PAGES.length][0] : b.dataset.c);
+};
 
 $('back').onclick = () => history.state && history.state.piece ? history.back() : (history.replaceState(null, '', location.pathname), closePiece());
 addEventListener('popstate', e => {        // phone/tablet back button
@@ -554,8 +591,15 @@ addEventListener('popstate', e => {        // phone/tablet back button
 if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch (e) { /* older iOS */ } }
 $('play').onclick = () => {
   if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch (e) {} }
-  api && api.playPause();
+  if (api) { api.playbackSpeed = speedOf(current) / 100; api.playPause(); }
 };
+$('restart').onclick = () => { if (!api) return; api.stop(); playPage = null; goTurn(0); };   // back to the first bar and the first page
+// Speed: remembered per piece (practise slowly, then work up to full speed)
+const SPEEDS = [40, 50, 60, 70, 75, 80, 85, 90, 100, 110, 125];
+const speedOf = p => (p && Number(localStorage['speed:' + p.id])) || 100;
+$('speed').innerHTML = SPEEDS.map(v => `<option value="${v}">${v}%</option>`).join('');
+function showSpeed() { $('speed').value = String(speedOf(current)); if (api) api.playbackSpeed = speedOf(current) / 100; }
+$('speed').onchange = () => { if (!current) return; localStorage['speed:' + current.id] = $('speed').value; showSpeed(); $('speed').blur(); };
 
 // ---------- start ----------
 addEventListener('online', () => { prepareGoogle(); render(); if (savedToken()) sync(); });
