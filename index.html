@@ -44,7 +44,7 @@
   #syncBtn.err { background: rgba(255, 156, 147, .15); color: var(--bad); }
 
   /* ---------- library ---------- */
-  main { max-width: 820px; margin: 0 auto; padding: 14px 14px 40px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 14px 14px 40px; }
   .search { position: relative; margin-bottom: 6px; }
   .search input { font: inherit; color: var(--ink); width: 100%; padding: 12px 42px 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--glass); }
   .search input::placeholder { color: var(--muted); }
@@ -52,12 +52,24 @@
   .search button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--muted); min-height: 36px; padding: 4px 10px; display: none; }
   #note { color: var(--muted); font-size: 14px; margin: 6px 2px 8px; min-height: 1em; white-space: pre-wrap; }
   #note.err { color: var(--bad); }
-  #list { list-style: none; padding: 0; margin: 0; }
-  #list li { border-bottom: 1px solid var(--line); }
-  #list li button { width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 15px 6px; display: flex; gap: 12px; align-items: baseline; min-height: 58px; }
-  #list li button:active { background: var(--glass); }
-  #list .t { font-weight: 560; flex: 1 1 auto; min-width: 0; }
-  #list .m { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+  /* library as cards (F27, Phase 7) */
+  #list { list-style: none; padding: 0; margin: 4px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  #list li { min-width: 0; }
+  #list li button { width: 100%; height: 100%; text-align: left; display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 13px;
+    min-height: 124px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); border-top: 3px solid rgba(243, 213, 138, .55);
+    transition: background .15s, border-color .15s; }
+  #list li button:hover { background: var(--glass2); border-top-color: var(--gold); }
+  #list li button:active { background: var(--glass2); }
+  #list .t { font-family: Georgia, 'Times New Roman', serif; font-size: 20px; line-height: 1.2; color: #fff; }
+  #list .m { color: var(--muted); font-size: 14px; line-height: 1.35; }
+  #list .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; padding-top: 6px; }
+  #list .chips span { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: rgba(255, 255, 255, .08); color: var(--ink); white-space: nowrap; }
+  #list .chips span.tag { background: none; border: 1px solid rgba(243, 213, 138, .45); color: var(--gold); }
+  .shelf { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 2px 0 6px; }
+  .shelf label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
+  .shelf select { font: inherit; font-size: 15px; color: var(--ink); background: var(--glass); border: 1px solid var(--line); border-radius: 10px; min-height: 40px; padding: 4px 8px; max-width: 220px; }
+  .shelf select option { color: #111; }
+  @media (max-width: 600px) { #list { grid-template-columns: 1fr; gap: 10px; } #list li button { min-height: 0; } }
   mark { background: rgba(243, 213, 138, .3); color: inherit; border-radius: 3px; }
   .empty { border: 1px dashed var(--line); border-radius: 14px; padding: 18px; margin-top: 10px; color: var(--muted); line-height: 1.45; }
   .empty b { color: var(--ink); } .empty button { margin-top: 12px; }
@@ -219,11 +231,17 @@
     <input id="q" type="search" placeholder="Search title, composer, book, tag…" autocomplete="off" aria-label="Search the library">
     <button id="qClear" aria-label="Clear search">✕</button>
   </div>
+  <div class="shelf" id="shelf">
+    <label>Composer <select id="byComposer" aria-label="Show pieces by composer"></select></label>
+    <label>Sort <select id="sortBy" aria-label="Sort the pieces">
+      <option value="title">Title A–Z</option><option value="composer">Composer</option><option value="new">Recently added</option>
+    </select></label>
+  </div>
   <div id="note"></div>
   <ul id="list"></ul>
   <div id="empty"></div>
   <div class="count" id="count"></div>
-  <footer>The Music Stand · version 6.0 · your music stays in your Google Drive and on this device</footer>
+  <footer>The Music Stand · version 6.1 · your music stays in your Google Drive and on this device</footer>
 </main>
 <div id="player">
   <div class="stage"><div class="frame" id="frame">
@@ -381,7 +399,20 @@ function highlight(text, words) {             // marks the search words in the v
   for (const [a, b] of hits) { if (a < pos) continue; out += html(text.slice(pos, a)) + '<mark>' + html(text.slice(a, b)) + '</mark>'; pos = b; }
   return out + html(text.slice(pos));
 }
-const metaLine = p => [p.info.composer && p.info.composer.replace(/\s*\(.*?\)\s*/g, ' ').trim(), p.info.time].filter(Boolean).join(' · ');
+const composerOf = p => (p.info.composer || '').replace(/\s*\(.*?\)\s*/g, ' ').replace(/[’‘]/g, "'").trim();
+const metaLine = p => [composerOf(p), p.info.arranger && 'arr. ' + p.info.arranger].filter(Boolean).join(' · ');
+const shortKey = k => { k = (k || '').split(/[,(;]/)[0].trim(); return /signature/i.test(k) ? '' : k.replace(/, then.*/, ''); };
+const VIEWNAME = { notes: 'Notes only', notation: 'Notes only', tab: 'Tab only' };   // most pieces show both, so only the others get a chip
+const chips = p => [p.info.time, shortKey(p.info.key), VIEWNAME[p.info.defaultView]].filter(Boolean).map(c => `<span>${html(c)}</span>`).join('')
+  + (p.info.tags || []).slice(0, 3).map(t => `<span class="tag">${html(t)}</span>`).join('');
+const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' });
+function fillComposers() {                    // the composer filter lists whoever is in the library now
+  const sel = $('byComposer'), want = localStorage.byComposer || '';
+  const names = [...new Set(pieces.map(composerOf).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  sel.innerHTML = '<option value="">All</option>' + names.map(n => `<option>${html(n)}</option>`).join('');
+  sel.value = names.includes(want) ? want : '';
+  $('shelf').style.display = pieces.length > 1 ? '' : 'none';
+}
 
 function render() {
   const b = $('syncBtn'), last = localStorage.lastSync;
@@ -397,18 +428,24 @@ function render() {
 
   const raw = $('q').value.trim(), words = fold(raw).split(/\s+/).filter(Boolean);
   $('qClear').style.display = raw ? 'block' : 'none';
+  fillComposers();
+  const who = $('byComposer').value, sort = $('sortBy').value = localStorage.sortBy || 'title';
   const shown = pieces.filter(p => {
     const hay = fold([p.title, p.folder, p.info.composer, p.info.arranger, p.info.source, p.info.key, p.info.time, (p.info.tags || []).join(' ')].join(' '));
-    return words.every(w => hay.includes(w));
+    return words.every(w => hay.includes(w)) && (!who || composerOf(p) === who);
   });
-  $('list').innerHTML = shown.map(p => `<li><button data-id="${html(p.id)}"><span class="t">${highlight(p.title, words)}</span><span class="m">${highlight(metaLine(p), words)}</span></button></li>`).join('');
-  $('count').textContent = pieces.length ? (raw ? `${shown.length} of ${pieces.length} pieces` : `${pieces.length} piece${pieces.length === 1 ? '' : 's'} on this device`) : '';
+  if (sort === 'composer') shown.sort((a, b) => (composerOf(a) || '~').localeCompare(composerOf(b) || '~') || byTitle(a, b));
+  else if (sort === 'new') shown.sort((a, b) => (b.scoreModified || '').localeCompare(a.scoreModified || '') || byTitle(a, b));
+  $('list').innerHTML = shown.map(p => `<li><button data-id="${html(p.id)}"><span class="t">${highlight(p.title, words)}</span>`
+    + `<span class="m">${highlight(metaLine(p), words)}</span><span class="chips">${chips(p)}</span></button></li>`).join('');
+  const filtered = raw || who;
+  $('count').textContent = pieces.length ? (filtered ? `${shown.length} of ${pieces.length} pieces` : `${pieces.length} piece${pieces.length === 1 ? '' : 's'} on this device`) : '';
   let empty = '';
   if (!pieces.length) {
     empty = localStorage.lastSync
       ? `<b>Your “${LIBRARY_FOLDER}” folder has no pieces yet.</b><br>Each piece is a folder inside it with a <code>score.musicxml</code> file (and optionally <code>piece.json</code>). Add one in Google Drive, then sync.`
       : `<b>The stage is empty.</b><br>The app copies your library from the “${LIBRARY_FOLDER}” folder in your Google Drive, so it works without internet afterwards.<br><button class="primary" id="firstSync">Sign in to Google and sync</button>`;
-  } else if (!shown.length) empty = `No pieces match “${html(raw)}”.`;
+  } else if (!shown.length) empty = raw ? `No pieces match “${html(raw)}”${who ? ' by ' + html(who) : ''}.` : `No pieces by ${html(who)}.`;
   $('empty').innerHTML = empty; $('empty').className = empty ? 'empty' : '';
   const fs = $('firstSync'); if (fs) { fs.onclick = sync; fs.disabled = !navigator.onLine || syncing; }
 }
@@ -422,6 +459,8 @@ function note(msg, err) { $('note').textContent = msg; $('note').classList.toggl
 
 $('list').onclick = e => { const btn = e.target.closest('button[data-id]'); if (btn) openPiece(pieces.find(p => p.id === btn.dataset.id)); };
 $('q').oninput = render;
+$('byComposer').onchange = () => { localStorage.byComposer = $('byComposer').value; render(); };
+$('sortBy').onchange = () => { localStorage.sortBy = $('sortBy').value; render(); };
 $('qClear').onclick = () => { $('q').value = ''; render(); $('q').focus(); };
 $('syncBtn').onclick = sync;
 
