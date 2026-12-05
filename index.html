@@ -241,7 +241,7 @@
   <ul id="list"></ul>
   <div id="empty"></div>
   <div class="count" id="count"></div>
-  <footer>The Music Stand · version 6.1 · your music stays in your Google Drive and on this device</footer>
+  <footer>The Music Stand · version 6.2 · your music stays in your Google Drive and on this device</footer>
 </main>
 <div id="player">
   <div class="stage"><div class="frame" id="frame">
@@ -265,6 +265,10 @@
     <div class="label sub">While it plays</div>
     <label class="tg"><span><i class="key" style="background:rgba(243,213,138,.7)"></i>Yellow band on the bar</span><input type="checkbox" id="hlBand"></label>
     <label class="tg"><span><i class="key" style="background:linear-gradient(90deg,transparent 9px,#1E3A6E 9px,#1E3A6E 12px,transparent 12px),#F8F4EA"></i>Blue line on each note</span><input type="checkbox" id="hlLine"></label>
+    <div class="set"><span class="label">Moving through the music</span>
+      <div class="seg" id="moves" role="group" aria-label="How the music moves while it plays">
+        <button data-m="turn">Turn pages</button><button data-m="slide">Slide slowly</button>
+      </div></div>
   </div>
 </div>
 
@@ -484,7 +488,7 @@ function makeApi() {
   // Jump words (D.S. al Coda, To Coda, Fine…): smaller and italic, as in printed music. The Segno/Coda signs stay full size.
   api.settings.display.resources.elementFonts.set(alphaTab.NotationElement.EffectDirections, new alphaTab.model.Font('Georgia, serif', 11, alphaTab.model.FontStyle.Italic));
   api.updateSettings();
-  api.playerStateChanged.on(e => { const pl = e.state === 1; $('play').textContent = pl ? '❚❚' : '▶'; $('play').title = pl ? 'Pause' : 'Play'; $('play').setAttribute('aria-label', $('play').title); if (e.state === 1) { playPage = null; closeSymbol(); } else { hideJump(); if (!e.stopped) keepPass(); } });
+  api.playerStateChanged.on(e => { const pl = e.state === 1; $('play').textContent = pl ? '❚❚' : '▶'; $('play').title = pl ? 'Pause' : 'Play'; $('play').setAttribute('aria-label', $('play').title); if (e.state === 1) { playPage = null; closeSymbol(); slideStart(); } else { slideStop(); hideJump(); if (!e.stopped) keepPass(); } });
   api.playedBeatChanged.on(followPlayback);
   api.playerPositionChanged.on(e => { if (api.playerState === 1) lastTick = e.currentTick; showBeat(e.currentTick); });
   api.customCursorHandler = noteCursor;
@@ -861,9 +865,11 @@ function goTurn(p, how) {
   const n = turn.starts.length;
   if (p < 0 || p >= n) { if (how) toast(p < 0 ? 'First page' : 'Last page'); return; }
   closeSymbol(); turn.at = p; $('page').scrollTop = turn.starts[p];
+  if (how) slide.hold = performance.now() + 4000;       // looking ahead or back by hand while it slides: wait a moment before sliding back
   const m = $('mask'), nextTop = turn.starts[p + 1];   // cover everything from the next page's first line down
-  if (nextTop != null) { m.style.top = nextTop + 'px'; m.style.height = $('page').clientHeight + 'px'; } else m.style.height = '0px';
-  $('pageNo').textContent = n > 1 ? `${p + 1} / ${n}` : '';
+  if (slideOn() && api && api.playerState === 1) m.style.height = '0px';   // sliding: no cover over the next line
+  else if (nextTop != null) { m.style.top = nextTop + 'px'; m.style.height = $('page').clientHeight + 'px'; } else m.style.height = '0px';
+  showPageNo();
   if (how) { const e = how > 0 ? $('edgeR') : $('edgeL'); e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 180); }
 }
 const nextPage = () => goTurn(turn.at + 1, 1), prevPage = () => goTurn(turn.at - 1, -1);
@@ -877,9 +883,59 @@ function followPlayback(beat) {
   if (!b) return;
   const sys = look.staffSystems.indexOf(b.barBounds.masterBarBounds.staffSystemBounds);
   if (sys < 0) return;
+  if (slideOn()) return slideFollow(look, b, sys);
   let p = 0; turn.firstSystem.forEach((f, i) => { if (f <= sys) p = i; });
   if (p !== playPage) { playPage = p; if (p !== turn.at) goTurn(p); }
 }
+
+// F28 (Phase 7): "Slide slowly" moves the music up a little at a time as it plays, instead of turning whole pages.
+// The line being played stays near the top, and the next lines come up from below. Paused, taps and swipes still turn pages.
+const slideOn = () => localStorage.pageMove === 'slide';
+const slide = { target: null, pos: 0, raf: 0, hold: 0 };
+function slideStart() {
+  if (!slideOn()) return;
+  slide.pos = $('page').scrollTop; slide.target = null; $('mask').style.height = '0px';
+}
+function slideStop() {
+  cancelAnimationFrame(slide.raf); slide.raf = 0; slide.target = null;
+  if (!slideOn() || !current) return;
+  const y = $('page').scrollTop; let p = 0; turn.starts.forEach((s, i) => { if (s <= y + 2) p = i; });
+  turn.at = p; showPageNo();           // the next tap or swipe turns on from the page you are looking at
+}
+function slideFollow(look, b, sys) {
+  const pg = $('page'), H = pg.clientHeight, top0 = $('score').offsetTop, sy = look.staffSystems;
+  const r = sy[sys].realBounds, next = sy[sys + 1];
+  const x = b.onNotesX || b.realBounds.x, frac = Math.max(0, Math.min(1, (x - r.x) / (r.w || 1)));
+  const y0 = top0 + r.y, y1 = next ? top0 + next.realBounds.y : y0;
+  const lead = Math.min(H * 0.18, 110);                       // keep a little of the line before in view
+  slide.target = Math.max(0, Math.min(pg.scrollHeight - H, y0 + frac * (y1 - y0) - lead));
+  if (!slide.raf) slide.raf = requestAnimationFrame(slideStep);
+}
+function slideStep() {
+  slide.raf = 0;
+  if (slide.target == null || !api || api.playerState !== 1 || !slideOn()) return;
+  const pg = $('page');
+  if (performance.now() < slide.hold) slide.pos = pg.scrollTop;          // you moved it by hand: leave it there for now
+  else {
+    const d = slide.target - slide.pos;
+    if (Math.abs(d) > 0.3) { slide.pos += Math.abs(d) > H2() ? d * 0.12 : d * 0.05; pg.scrollTop = slide.pos; }   // a long jump (a repeat) moves faster
+    let p = 0; turn.starts.forEach((s, i) => { if (s <= slide.pos + 2) p = i; });
+    if (p !== turn.at) { turn.at = p; showPageNo(); }
+  }
+  slide.raf = requestAnimationFrame(slideStep);
+}
+const H2 = () => $('page').clientHeight / 2;
+function showPageNo() { const n = turn.starts.length; $('pageNo').textContent = n > 1 ? `${turn.at + 1} / ${n}` : ''; }
+function showMoves() {
+  const m = slideOn() ? 'slide' : 'turn';
+  for (const b of $('moves').children) { b.classList.toggle('on', b.dataset.m === m); b.setAttribute('aria-pressed', b.dataset.m === m); }
+}
+$('moves').onclick = e => {
+  const b = e.target.closest('button[data-m]'); if (!b) return;
+  localStorage.pageMove = b.dataset.m; showMoves();
+  if (api && api.playerState === 1) { if (slideOn()) { slideStart(); playPage = null; } else { slideStop(); playPage = null; goTurn(turn.at); } }
+};
+showMoves();
 function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, ms || 1200); }
 
 // Tap the outer edge, or swipe anywhere. Taps in the middle, long presses and small wobbles do nothing.
