@@ -70,7 +70,7 @@
   #player { display: none; }
   body.playing #player { display: block; } body.playing #library, body.playing #syncBtn { display: none; }
   body.playing header .brand { display: none; }
-  #back { display: none; min-height: 40px; padding: 6px 12px; }
+  #back { display: none; min-height: 40px; min-width: 44px; padding: 4px 10px; font-size: 20px; line-height: 1; }
   body.playing #back { display: inline-block; }
   #pTitle { display: none; font-weight: 600; font-size: 18px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; }
   body.playing #pTitle { display: block; }
@@ -79,8 +79,29 @@
   #beatNo b { display: inline-block; min-width: 1.3em; text-align: center; margin-left: 6px; padding: 1px 6px; border-radius: 8px;
     background: rgba(243, 213, 138, .16); color: var(--gold); font-size: 20px; }
   #beatNo b.one { background: var(--gold); color: var(--night); }    /* beat 1 stands out, like a conductor's downbeat */
-  .tools { display: none; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 14px; border-bottom: 1px solid var(--line); background: rgba(11, 26, 58, .55); }
-  body.playing .tools { display: flex; }
+  /* UI pass (Phase 5): one slim bar while a piece is open; the rest lives in the settings panel */
+  body.playing header { padding: 5px 10px; padding-top: max(5px, env(safe-area-inset-top)); gap: 8px; }
+  .pctl { display: none; gap: 6px; align-items: center; }
+  body.playing .pctl { display: inline-flex; }
+  .pctl button { min-height: 40px; min-width: 44px; padding: 4px 10px; }
+  #gear { font-size: 20px; line-height: 1; }
+  #gear.on { background: var(--gold); color: var(--night); border-color: var(--gold); }
+  #settings { display: none; position: absolute; z-index: 8; top: 0; right: 0; bottom: 0; width: min(330px, 100%); overflow-y: auto;
+    padding: 14px 18px 20px; background: rgba(19, 42, 85, .97); border-left: 1px solid var(--line); box-shadow: -8px 0 30px rgba(0, 0, 0, .35); }
+  #settings.on { display: block; }
+  #settings h3 { margin: 0 0 12px; font-size: 17px; color: var(--gold); font-weight: 600; }
+  #settings .x { position: absolute; top: 6px; right: 8px; border: 0; background: none; color: var(--muted); min-height: 40px; }
+  .set { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+  .set .label { font-size: 13px; }
+  .sub { margin: 4px 0 2px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .tg { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; cursor: pointer; font-size: 15px; }
+  .tg input { appearance: none; -webkit-appearance: none; flex: none; width: 46px; height: 28px; margin: 0; border-radius: 99px; background: var(--glass2);
+    position: relative; cursor: pointer; transition: background .15s; }
+  .tg input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .tg input:checked { background: var(--gold); }
+  .tg input:checked::after { left: 21px; }
+  .tg input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .tg .key { flex: none; width: 22px; height: 16px; border-radius: 3px; margin-right: 8px; vertical-align: -2px; display: inline-block; }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .seg button { border: 0; border-radius: 0; background: none; min-height: 40px; padding: 6px 13px; color: var(--muted); }
   .seg button + button { border-left: 1px solid var(--line); }
@@ -89,30 +110,31 @@
   .size button { min-width: 44px; min-height: 40px; padding: 4px 10px; font-weight: 600; }
   .size output { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink); font-size: 15px; }
   .spacer { flex: 1 1 auto; }
-  #play { min-height: 40px; background: var(--glass2); min-width: 96px; }
-  #restart { min-height: 40px; min-width: 44px; padding: 4px 10px; }
-  .speed { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
-  .speed select { font: inherit; font-size: 15px; color: var(--ink); background: var(--glass); border: 1px solid var(--line); border-radius: 10px;
+  #play { background: var(--glass2); min-width: 52px; }
+  #speed { font: inherit; font-size: 15px; color: var(--ink); background: var(--glass); border: 1px solid var(--line); border-radius: 10px;
     min-height: 40px; padding: 4px 8px; }
-  .speed select option { color: #111; }
+  #speed option { color: #111; }
   /* playback (slice 4): a soft stage-light band on the bar being played, a thin line at the beat, the sounding notes in blue */
   #score .at-cursors { z-index: 4 !important; }
   #score .at-cursor-bar { background: rgba(243, 213, 138, .32); }
   #score .at-cursor-beat { background: rgba(30, 58, 110, .75); width: 3px; }
   #score .at-highlight * { fill: #1F5FD1; stroke: #1F5FD1; }
   #score .at-selection div { background: rgba(30, 58, 110, .1); }
-  .swatches { display: inline-flex; gap: 6px; align-items: center; }
-  .swatches button { width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid transparent; }
+  /* highlight choices (U3, F32): each part can be switched off in Settings */
+  body.noBand #score .at-cursor-bar, body.noLine #score .at-cursor-beat { visibility: hidden; }
+  .swatches { display: inline-flex; gap: 10px; align-items: center; }
+  .swatches button { width: 34px; height: 34px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid transparent; }
   .swatches button.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--night) inset; }
   .label { color: var(--muted); font-size: 13px; }
   /* The player fills the screen; the music sits on one "sheet" that turns a screenful at a time (slice 3). */
   body.playing { height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
   body.playing #player { flex: 1 1 auto; min-height: 0; display: flex; }
-  .stage { flex: 1 1 auto; min-height: 0; display: flex; padding: 12px 14px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  #player { position: relative; }
+  .stage { flex: 1 1 auto; min-height: 0; display: flex; padding: 6px 10px; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
   .frame { position: relative; flex: 1 1 auto; min-height: 0; max-width: 1400px; margin: 0 auto; width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
   .page { position: absolute; inset: 0; overflow: hidden; background: var(--page); color: var(--page-ink); border-radius: 6px;
     box-shadow: 0 10px 40px rgba(0, 0, 0, .45), 0 0 0 1px rgba(0, 0, 0, .2); }
-  .sheet { padding: 14px 10px 0; }
+  .sheet { padding: 8px 8px 0; }
   #mask { position: absolute; z-index: 5; left: 0; right: 0; height: 0; background: var(--page); pointer-events: none; }   /* hides a half-shown next line */
   #score svg { overflow: visible; }   /* stacked jump words may sit just above their line */
   .tabnote { display: none; color: #6b6b70; font-size: 12px; font-style: italic; text-align: right; padding: 0 8px; }
@@ -157,17 +179,21 @@
   @media (max-width: 600px) {
     #beatNo i { font-size: 12px; padding: 1px 6px; }
     #jumpNote { font-size: 14px; padding: 6px 12px; }
-    .tools { padding: 8px 10px; gap: 6px; }
-    .stage { padding: 6px; }
-    .page { border-radius: 4px; } .sheet { padding: 10px 4px 0; }
-    .seg button { padding: 6px 10px; }
-    .swatches button { width: 24px; height: 24px; }
-    .swatches { gap: 5px; }
-    /* phone: keep the toolbar to two rows. One page-colour dot (tap it for the next colour); "Speed" shown by the menu itself */
-    .swatches button:not(.on) { display: none; }
-    .swatchesWrap .label, .speed span { display: none; }
-    #play { min-width: 84px; padding: 6px 10px; } #restart { min-width: 40px; padding: 4px 8px; }
-    #pageNo { min-width: 36px; }
+    /* phone: everything on one bar; the title gives way first, then the page number */
+    body.playing header { padding-left: 6px; padding-right: 6px; gap: 4px; }
+    .pctl { gap: 4px; }
+    .pctl button, #back { min-width: 38px; padding: 4px 6px; }
+    #speed { padding: 4px 2px; font-size: 14px; }
+    #beatNo { font-size: 13px; } #beatNo b { font-size: 17px; margin-left: 3px; }
+    #pageNo { min-width: 0; font-size: 12px; }
+    .stage { padding: 3px; padding-bottom: max(3px, env(safe-area-inset-bottom)); }
+    .page { border-radius: 4px; } .sheet { padding: 6px 4px 0; }
+    /* the settings panel comes up from the bottom */
+    #settings { top: auto; left: 0; width: 100%; max-height: 80%; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0;
+      box-shadow: 0 -8px 30px rgba(0, 0, 0, .35); padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+  }
+  @media (max-width: 380px) {
+    #pageNo { display: none; }
   }
 </style>
 <script src="config.js"></script>
@@ -175,26 +201,19 @@
 </head>
 <body>
 <header>
-  <button id="back" aria-label="Back to library">◂ Library</button>
+  <button id="back" aria-label="Back to library" title="Back to the library">◂</button>
   <span class="brand">The <span>Music</span> Stand</span>
   <span id="pTitle"></span>
   <span id="beatNo" aria-live="off" title="Bar and beat"></span>
+  <span class="pctl">
+    <span id="pageNo" aria-live="polite" title="Page"></span>
+    <button id="restart" aria-label="Back to the start" title="Back to the start">⏮</button>
+    <button id="play" aria-label="Play" title="Play">▶</button>
+    <select id="speed" aria-label="Playback speed" title="Playback speed"></select>
+    <button id="gear" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="settings">⚙</button>
+  </span>
   <button id="syncBtn" class="off">…</button>
 </header>
-<div class="tools" id="tools">
-  <div class="seg" id="views" role="group" aria-label="What to show">
-    <button data-v="notes">Notes</button><button data-v="both">Both</button><button data-v="tab">Tab</button>
-  </div>
-  <div class="size" role="group" aria-label="Music size">
-    <button id="smaller" aria-label="Smaller music">A−</button><output id="sizeOut">100%</output><button id="bigger" aria-label="Bigger music">A+</button>
-  </div>
-  <span class="spacer"></span>
-  <span id="pageNo" aria-live="polite"></span>
-  <button id="restart" aria-label="Back to the start" title="Back to the start">⏮</button>
-  <button id="play">▶ Play</button>
-  <label class="speed"><span>Speed</span> <select id="speed" aria-label="Playback speed"></select></label>
-  <span class="swatchesWrap"><span class="label">Page </span><span class="swatches" id="swatches"></span></span>
-</div>
 <main id="library">
   <div class="search">
     <input id="q" type="search" placeholder="Search title, composer, book, tag…" autocomplete="off" aria-label="Search the library">
@@ -204,7 +223,7 @@
   <ul id="list"></ul>
   <div id="empty"></div>
   <div class="count" id="count"></div>
-  <footer>The Music Stand · version 5.1 · your music stays in your Google Drive and on this device</footer>
+  <footer>The Music Stand · version 6.0 · your music stays in your Google Drive and on this device</footer>
 </main>
 <div id="player">
   <div class="stage"><div class="frame" id="frame">
@@ -214,6 +233,21 @@
     <div id="toast"></div><div id="jumpNote" aria-live="polite"></div>
     <div id="symSpot"></div><div id="symCard" role="dialog" aria-label="What this symbol means"></div>
   </div></div>
+  <div id="settings" role="dialog" aria-label="Settings">
+    <h3>Settings</h3><button class="x" id="setClose" aria-label="Close settings">✕</button>
+    <div class="set"><span class="label">Show (for this piece)</span>
+      <div class="seg" id="views" role="group" aria-label="What to show">
+        <button data-v="notes">Notes</button><button data-v="both">Both</button><button data-v="tab">Tab</button>
+      </div></div>
+    <div class="set"><span class="label">Size</span>
+      <div class="size" role="group" aria-label="Music size">
+        <button id="smaller" aria-label="Smaller music">A−</button><output id="sizeOut">100%</output><button id="bigger" aria-label="Bigger music">A+</button>
+      </div></div>
+    <div class="set"><span class="label">Page colour</span><span class="swatches" id="swatches"></span></div>
+    <div class="label sub">While it plays</div>
+    <label class="tg"><span><i class="key" style="background:rgba(243,213,138,.7)"></i>Yellow band on the bar</span><input type="checkbox" id="hlBand"></label>
+    <label class="tg"><span><i class="key" style="background:linear-gradient(90deg,transparent 9px,#1E3A6E 9px,#1E3A6E 12px,transparent 12px),#F8F4EA"></i>Blue line on each note</span><input type="checkbox" id="hlLine"></label>
+  </div>
 </div>
 
 <script>
@@ -411,7 +445,7 @@ function makeApi() {
   // Jump words (D.S. al Coda, To Coda, Fine…): smaller and italic, as in printed music. The Segno/Coda signs stay full size.
   api.settings.display.resources.elementFonts.set(alphaTab.NotationElement.EffectDirections, new alphaTab.model.Font('Georgia, serif', 11, alphaTab.model.FontStyle.Italic));
   api.updateSettings();
-  api.playerStateChanged.on(e => { $('play').textContent = e.state === 1 ? '❚❚ Pause' : '▶ Play'; if (e.state === 1) { playPage = null; closeSymbol(); } else { hideJump(); if (!e.stopped) keepPass(); } });
+  api.playerStateChanged.on(e => { const pl = e.state === 1; $('play').textContent = pl ? '❚❚' : '▶'; $('play').title = pl ? 'Pause' : 'Play'; $('play').setAttribute('aria-label', $('play').title); if (e.state === 1) { playPage = null; closeSymbol(); } else { hideJump(); if (!e.stopped) keepPass(); } });
   api.playedBeatChanged.on(followPlayback);
   api.playerPositionChanged.on(e => { if (api.playerState === 1) lastTick = e.currentTick; showBeat(e.currentTick); });
   api.customCursorHandler = noteCursor;
@@ -817,6 +851,7 @@ function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.style.opa
   fr.addEventListener('pointercancel', () => { down = null; });
   fr.addEventListener('pointerup', e => {
     if (!down) return;
+    if (closeSettings()) { down = null; return; }                          // a tap on the music while Settings is open just closes it
     const dx = e.clientX - down.x, dy = e.clientY - down.y, dt = performance.now() - down.t; down = null;
     if (Math.abs(dx) > 60 && Math.abs(dx) > 1.3 * Math.abs(dy)) return dx < 0 ? nextPage() : prevPage();   // swipe left = next
     if (Math.abs(dy) > 60 && Math.abs(dy) > 1.3 * Math.abs(dx)) return dy < 0 ? nextPage() : prevPage();   // swipe up = next
@@ -841,7 +876,7 @@ function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.style.opa
 addEventListener('keydown', e => {
   if (!document.body.classList.contains('playing') || e.target.matches('input, textarea, select')) return;
   const k = e.key || e.code;                                   // some pedals only send the key's code
-  if (k === 'Escape') { closeSymbol(); return; }
+  if (k === 'Escape') { closeSymbol(); closeSettings(); return; }
   if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Space'].includes(k)) { e.preventDefault(); nextPage(); }
   else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(k)) { e.preventDefault(); prevPage(); }
   else if (k === 'Home') { e.preventDefault(); goTurn(0); }
@@ -852,7 +887,7 @@ addEventListener('keydown', e => {
     else { w = innerWidth; computePages(); }
   }, 150); }); }
 function closePiece() {
-  api && api.stop(); current = null; document.body.classList.remove('playing'); document.title = 'The Music Stand';
+  api && api.stop(); closeSettings(); current = null; document.body.classList.remove('playing'); document.title = 'The Music Stand';
 }
 for (const b of $('views').children) b.onclick = () => { if (!current) return; localStorage['view:' + current.id] = b.dataset.v; applyView(); };
 function setSize(v) {
@@ -868,11 +903,27 @@ function setPage(c) {
   for (const b of $('swatches').children) b.classList.toggle('on', b.dataset.c === c);
 }
 $('swatches').innerHTML = PAGES.map(([c, n]) => `<button data-c="${c}" style="background:${c}" title="${n}" aria-label="Page colour: ${n}"></button>`).join('');
-$('swatches').onclick = e => {               // tapping the colour already chosen moves to the next one (the phone shows only that dot)
-  const b = e.target.closest('button[data-c]'); if (!b) return;
-  const i = PAGES.findIndex(([c]) => c === b.dataset.c);
-  setPage(b.classList.contains('on') ? PAGES[(i + 1) % PAGES.length][0] : b.dataset.c);
+$('swatches').onclick = e => { const b = e.target.closest('button[data-c]'); if (b) setPage(b.dataset.c); };
+
+// Settings panel (UI pass U2): view, size, page colour and the highlight choices
+function closeSettings() {
+  if (!$('settings').classList.contains('on')) return false;
+  $('settings').classList.remove('on'); $('gear').classList.remove('on'); $('gear').setAttribute('aria-expanded', 'false'); return true;
+}
+$('gear').onclick = () => {
+  if (closeSettings()) return;
+  closeSymbol(); $('settings').classList.add('on'); $('gear').classList.add('on'); $('gear').setAttribute('aria-expanded', 'true');
 };
+$('setClose').onclick = closeSettings;
+// Highlight while playing (U3, F32): the yellow band on the bar and the blue line on each note, each on or off. Per device.
+function showHighlights() {
+  const band = localStorage.hlBand !== '0', line = localStorage.hlLine !== '0';
+  $('hlBand').checked = band; $('hlLine').checked = line;
+  document.body.classList.toggle('noBand', !band); document.body.classList.toggle('noLine', !line);
+}
+$('hlBand').onchange = () => { localStorage.hlBand = $('hlBand').checked ? '1' : '0'; showHighlights(); };
+$('hlLine').onchange = () => { localStorage.hlLine = $('hlLine').checked ? '1' : '0'; showHighlights(); };
+showHighlights();
 
 $('back').onclick = () => history.state && history.state.piece ? history.back() : (history.replaceState(null, '', location.pathname), closePiece());
 addEventListener('popstate', e => {        // phone/tablet back button
