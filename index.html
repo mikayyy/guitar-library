@@ -204,7 +204,7 @@
   <ul id="list"></ul>
   <div id="empty"></div>
   <div class="count" id="count"></div>
-  <footer>The Music Stand · version 5 (slice 5) · your music stays in your Google Drive and on this device</footer>
+  <footer>The Music Stand · version 5.1 · your music stays in your Google Drive and on this device</footer>
 </main>
 <div id="player">
   <div class="stage"><div class="frame" id="frame">
@@ -415,10 +415,10 @@ function makeApi() {
   api.playedBeatChanged.on(followPlayback);
   api.playerPositionChanged.on(e => { if (api.playerState === 1) lastTick = e.currentTick; showBeat(e.currentTick); });
   api.customCursorHandler = noteCursor;
-  api.scoreLoaded.on(score => { fixJumps(score); addTab(score); applyView(score); });
+  api.scoreLoaded.on(score => { fixJumps(score); addTab(score); keepBookLines(score); applyView(score); });
   api.renderStarted.on(() => { $('loading').textContent = 'Setting out the music…'; $('loading').style.display = 'flex'; });
   api.renderFinished.on(() => { $('loading').style.display = 'none'; });
-  api.postRenderFinished.on(() => { if (wholeNotesToStart()) return; closeSymbol(); nudgeJumpWords(); computePages(); findSymbols(); });
+  api.postRenderFinished.on(() => { if (wholeNotesToStart() || bookLinesDontFit()) return; closeSymbol(); nudgeJumpWords(); computePages(); findSymbols(); });
   api.error.on(e => { $('loading').textContent = 'Couldn\'t draw this piece (' + (e && e.message || e) + ').'; $('loading').style.display = 'flex'; });
 }
 
@@ -474,6 +474,25 @@ function addTab(score) {
 // A note that fills its whole bar: alphaTab centres it in the bar. That makes it look as if it starts halfway through,
 // so we place it at the start of the bar, where the sound starts. (There's no setting for this: switch off alphaTab's
 // "centre a full-bar note" rule once, then draw again. If a future alphaTab renames the rule, notes simply stay centred.)
+// Lines of music: follow the book's line breaks when every book line fits the screen. If one doesn't
+// (e.g. 4 bars at 100% on the tablet), alphaTab would wrap it into 3 bars + 1 lonely bar; instead let all the
+// bars flow freely. Tried again from the book's breaks whenever the size, view or screen width changes.
+let bookBreaks = null;
+function keepBookLines(score) {
+  bookBreaks = new Map(score.tracks.map(t => [t, t.lineBreaks ? new Set(t.lineBreaks) : null]));
+}
+function restoreBookLines() {
+  if (bookBreaks) for (const [t, b] of bookBreaks) t.lineBreaks = b ? new Set(b) : undefined;
+}
+function bookLinesDontFit() {
+  const score = api.score, systems = api.renderer.boundsLookup?.staffSystems || [];
+  if (!bookBreaks || !score || score.tracks.every(t => !t.lineBreaks || !t.lineBreaks.size)) return false;
+  const forced = i => score.tracks.every(t => t.lineBreaks && t.lineBreaks.has(i));
+  const wrapped = systems.slice(0, -1).some(sys => { const last = sys.bars[sys.bars.length - 1]; return last && !forced(last.index + 1); });
+  if (!wrapped) return false;
+  for (const t of score.tracks) t.lineBreaks = undefined;
+  api.render(); return true;
+}
 let wholeNotesFixed = false;
 function wholeNotesToStart() {
   if (wholeNotesFixed) return false;
@@ -730,6 +749,7 @@ function applyView(score) {             // show standard notation, tab, or both 
   }
   for (const b of $('views').children) { b.classList.toggle('on', b.dataset.v === v); b.disabled = b.dataset.v !== 'notes' && !stringed; }
   $('tabNote').style.display = v !== 'notes' && score.tracks.some(t => t.staves.some(st => st.generatedTab)) ? 'block' : 'none';
+  restoreBookLines();
   if (api.score === score) api.renderScore(score, [0]);
 }
 function openPiece(p, fromHistory) {
@@ -827,7 +847,10 @@ addEventListener('keydown', e => {
   else if (k === 'Home') { e.preventDefault(); goTurn(0); }
   else if (k === 'End') { e.preventDefault(); goTurn(turn.starts.length - 1); }
 });
-{ let h; addEventListener('resize', () => { clearTimeout(h); h = setTimeout(computePages, 150); }); }   // e.g. turning the tablet
+{ let h, w = innerWidth; addEventListener('resize', () => { clearTimeout(h); h = setTimeout(() => {   // e.g. turning the tablet
+    if (api && api.score && innerWidth !== w && bookBreaks && api.score.tracks.every(t => !t.lineBreaks)) { w = innerWidth; restoreBookLines(); api.render(); }
+    else { w = innerWidth; computePages(); }
+  }, 150); }); }
 function closePiece() {
   api && api.stop(); current = null; document.body.classList.remove('playing'); document.title = 'The Music Stand';
 }
@@ -836,7 +859,7 @@ function setSize(v) {
   size = Math.max(SIZE_MIN, Math.min(SIZE_MAX, Math.round(v * 10) / 10)); localStorage.size = size;
   $('sizeOut').textContent = Math.round(size * 100) + '%';
   $('smaller').disabled = size <= SIZE_MIN; $('bigger').disabled = size >= SIZE_MAX;
-  if (api) { api.settings.display.scale = size; api.updateSettings(); api.render(); }
+  if (api) { restoreBookLines(); api.settings.display.scale = size; api.updateSettings(); api.render(); }
 }
 $('smaller').onclick = () => setSize(size - 0.1);
 $('bigger').onclick = () => setSize(size + 0.1);
