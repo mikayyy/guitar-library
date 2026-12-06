@@ -59,6 +59,11 @@
     min-height: 124px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); border-top: 3px solid rgba(243, 213, 138, .55);
     transition: background .15s, border-color .15s; }
   #list li button:hover { background: var(--glass2); border-top-color: var(--gold); }
+  /* F20: a thin neon line lights up under a card when you touch or point at it, like a marquee */
+  #list li button { position: relative; }
+  #list li button::after { content: ''; position: absolute; left: 16px; right: 16px; bottom: -1px; height: 2px; border-radius: 2px;
+    background: #ff8fc4; box-shadow: 0 0 6px #ff8fc4, 0 0 14px rgba(255, 143, 196, .55); opacity: 0; transform: scaleX(.6); transition: opacity .18s, transform .18s; }
+  #list li button:hover::after, #list li button:active::after, #list li button:focus-visible::after { opacity: 1; transform: none; }
   #list li button:active { background: var(--glass2); }
   #list .t { font-family: Georgia, 'Times New Roman', serif; font-size: 20px; line-height: 1.2; color: #fff; }
   #list .m { color: var(--muted); font-size: 14px; line-height: 1.35; }
@@ -258,7 +263,7 @@
   <ul id="list"></ul>
   <div id="empty"></div>
   <div class="count" id="count"></div>
-  <footer>The Music Stand · version 6.6 · your music stays in your Google Drive and on this device</footer>
+  <footer>The Music Stand · version 6.7 · your music stays in your Google Drive and on this device</footer>
 </main>
 <div id="player">
   <div class="stage"><div class="frame" id="frame">

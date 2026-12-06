@@ -1,6 +1,6 @@
 // Offline helper ("service worker"): keeps a copy of the app's own files on the device.
 // The music itself is stored separately (IndexedDB), by the page.
-const VERSION = 'app-v6.6';
+const VERSION = 'app-v6.7';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'alphatab/alphaTab.js', 'alphatab/font/Bravura.woff2', 'alphatab/font/Bravura.woff', 'alphatab/soundfont/sonivox.sf2'];
 
