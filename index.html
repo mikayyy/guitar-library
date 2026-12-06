@@ -336,7 +336,7 @@
   <ul id="list"></ul>
   <div id="empty"></div>
   <div class="count" id="count"></div>
-  <footer>The Music Stand · version 6.4 · your music stays in your Google Drive and on this device</footer>
+  <footer>The Music Stand · version 6.5 · your music stays in your Google Drive and on this device</footer>
 </main>
 <div id="player">
   <div class="stage"><div class="frame" id="frame">
@@ -841,6 +841,18 @@ function symbolAt(cx, cy) {
   }
   return best;
 }
+// F24: a tap on a bar in the middle of the page (while stopped) puts the start of playback at the beginning of that bar.
+// A bar that is played more than once (repeats, D.S.) starts at its first time through.
+function startFromBar(cx, cy) {
+  const m = $('mask').getBoundingClientRect(); if (m.height > 0 && cy >= m.top) return;   // the covered next line
+  const look = api.renderer.boundsLookup, tc = api.tickCache; if (!look || !tc) return;
+  const sr = $('score').getBoundingClientRect(), x = cx - sr.left, y = cy - sr.top;
+  const sys = look.staffSystems.find(s => y >= s.realBounds.y && y <= s.realBounds.y + s.realBounds.h); if (!sys) return;
+  const mbb = sys.bars.find(b => x >= b.realBounds.x && x <= b.realBounds.x + b.realBounds.w); if (!mbb) return;
+  const at = tc.masterBars.find(t => t.masterBar.index === mbb.index); if (!at) return;
+  api.tickPosition = at.start; lastTick = at.start; showBeat(at.start); hideJump();
+  toast(`Play starts at bar ${mbb.index + 1}`, 1600);
+}
 // "In this piece…": what the symbol does here, read from the actual playing order
 function hereText(kind, bar) {
   const o = playOrder(); if (!o) return '';
@@ -1061,7 +1073,7 @@ $('moves').onclick = e => {
 showMoves();
 function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, ms || 1200); }
 
-// Tap the outer edge, or swipe anywhere. Taps in the middle, long presses and small wobbles do nothing.
+// Tap the outer edge, or swipe anywhere. A tap in the middle (while stopped) picks the bar Play starts from; long presses and small wobbles do nothing.
 {
   let down = null;
   const fr = $('frame');
@@ -1088,6 +1100,7 @@ function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.style.opa
       }
       const r = fr.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
       if (x < 0.22) prevPage(); else if (x > 0.78) nextPage();
+      else if (api && api.playerState !== 1) startFromBar(e.clientX, e.clientY);   // F24: not playing: Play starts from the tapped bar
     }
   });
   // mouse wheel / touchpad on the PC: one notch-ish = one page
