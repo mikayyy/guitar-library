@@ -87,6 +87,10 @@
   header .brand { text-shadow: 0 0 6px rgba(255, 143, 196, .45), 0 0 16px rgba(255, 143, 196, .22); }
   header .brand span { text-shadow: 0 0 6px rgba(127, 233, 255, .55), 0 0 16px rgba(127, 233, 255, .25); }
   header .brand.flick { animation: flick 1.6s linear 1; }
+  /* the "Music" tube now and then: dims to an unlit tube (no glow), then catches again. Timing is set in script (neonLife). */
+  header .brand span { transition: none; }
+  header .brand span.out { color: #8f7d55; text-shadow: none; }
+  header .brand span.half { color: #c9b27a; text-shadow: 0 0 4px rgba(127, 233, 255, .25); }
   @keyframes flick { 0%,100% { opacity: 1 } 8% { opacity: .35 } 12% { opacity: 1 } 20% { opacity: .55 } 24% { opacity: 1 } }
   #syncBtn.busy { color: #7fe9ff; background: rgba(127, 233, 255, .08); opacity: 1;
     box-shadow: 0 0 0 1px rgba(127, 233, 255, .35), 0 0 12px rgba(127, 233, 255, .25); animation: hum 2.4s ease-in-out infinite; }
@@ -236,7 +240,7 @@
 <body>
 <header>
   <button id="back" aria-label="Back to library" title="Back to the library">◂</button>
-  <span class="brand flick">The <span>Music</span> Stand</span>
+  <span class="brand flick">The <span id="neonWord">Music</span> Stand</span>
   <span id="pTitle"></span>
   <span id="beatNo" aria-live="off" title="Bar and beat"></span>
   <span class="pctl">
@@ -263,7 +267,7 @@
   <ul id="list"></ul>
   <div id="empty"></div>
   <div class="count" id="count"></div>
-  <footer>The Music Stand · version 6.7 · your music stays in your Google Drive and on this device</footer>
+  <footer>The Music Stand · version 6.8 · your music stays in your Google Drive and on this device</footer>
 </main>
 <div id="player">
   <div class="stage"><div class="frame" id="frame">
@@ -487,6 +491,27 @@ function ago(iso) {
   const h = Math.round(m / 60); if (h < 24) return h + ' h ago';
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
+// F20: the "Music" sign flickers now and then like a real neon tube: long steady stretches, then a short
+// irregular burst (quick drop-outs, a stutter, sometimes a half-lit buzz), with an occasional longer failure.
+(function neonLife() {
+  const w = $('neonWord'), quiet = matchMedia('(prefers-reduced-motion: reduce)');
+  const r = (a, b) => a + Math.random() * (b - a);
+  const set = c => { w.classList.remove('out', 'half'); if (c) w.classList.add(c); };
+  function burst() {
+    const steps = [], n = Math.random() < 0.15 ? Math.round(r(6, 11)) : Math.round(r(2, 5));   // a bad night: a longer splutter
+    for (let i = 0; i < n; i++) {
+      steps.push([Math.random() < 0.3 ? 'half' : 'out', r(30, i === n - 1 && Math.random() < 0.25 ? 700 : 140)]);  // sometimes stays dark a while
+      steps.push(['', r(25, 220)]);
+    }
+    let t = 0; for (const [c, d] of steps) { setTimeout(() => set(c), t); t += d; }
+    setTimeout(() => { set(''); later(); }, t);
+  }
+  function later() { setTimeout(() => {
+    const seen = document.visibilityState === 'visible' && !document.body.classList.contains('playing') && !quiet.matches;
+    seen ? burst() : later();
+  }, r(9000, 45000)); }
+  setTimeout(later, 2500);              // after the opening flicker
+})();
 function note(msg, err) { $('note').textContent = msg; $('note').classList.toggle('err', !!err); }
 
 $('list').onclick = e => { const btn = e.target.closest('button[data-id]'); if (btn) openPiece(pieces.find(p => p.id === btn.dataset.id)); };
