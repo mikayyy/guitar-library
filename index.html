@@ -147,6 +147,7 @@
   .page { position: absolute; inset: 0; overflow: hidden; background: var(--page); color: var(--page-ink); border-radius: 6px;
     box-shadow: 0 10px 40px rgba(0, 0, 0, .45), 0 0 0 1px rgba(0, 0, 0, .2); }
   .sheet { padding: 8px 8px 0; }
+  .page { scrollbar-gutter: stable; }   /* keep room for the scroll bar in every mode, so the music doesn't shift when you switch to Scroll freely */
   body.freescroll .frame { touch-action: pan-y; }                       /* F35: the finger scrolls the music up and down */
   body.freescroll .page { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   #mask { position: absolute; z-index: 5; left: 0; right: 0; height: 0; background: var(--page); pointer-events: none; }   /* hides a half-shown next line */
@@ -243,7 +244,7 @@
   <ul id="list"></ul>
   <div id="empty"></div>
   <div class="count" id="count"></div>
-  <footer>The Music Stand · version 6.3 · your music stays in your Google Drive and on this device</footer>
+  <footer>The Music Stand · version 6.3.1 · your music stays in your Google Drive and on this device</footer>
 </main>
 <div id="player">
   <div class="stage"><div class="frame" id="frame">
