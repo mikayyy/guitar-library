@@ -73,30 +73,20 @@
   mark { background: rgba(243, 213, 138, .3); color: inherit; border-radius: 3px; }
   .empty { border: 1px dashed var(--line); border-radius: 14px; padding: 18px; margin-top: 10px; color: var(--muted); line-height: 1.45; }
   .empty b { color: var(--ink); } .empty button { margin-top: 12px; }
-  /* F20: the night-club notes. Only on the library screen, never on the music. */
-  .empty { text-align: center; } .empty .small { font-size: 13px; opacity: .8; }
-  .empty svg.art { display: block; margin: 0 auto 10px; width: 220px; max-width: 100%; height: auto; border-radius: 10px; }
-  #club { margin: 4px 0 12px; max-width: 480px; animation: clubIn .4s .7s both; }   /* quick syncs finish before it shows */
-  #club[hidden] { display: none; }
-  #club .txt { font-size: 15px; } #club .txt b { color: var(--ink); }
-  #club .bar { height: 5px; border-radius: 3px; background: #0c1530; margin: 6px 0 8px; overflow: hidden; }
-  #club .bar i { display: block; height: 100%; width: 0; background: #4fe6ff; box-shadow: 0 0 8px #4fe6ff; border-radius: 3px; transition: width .3s; }
-  #club svg { display: block; width: 100%; height: auto; border-radius: 12px; }
-  @keyframes clubIn { from { opacity: 0 } to { opacity: 1 } }
-  .mz-bob { animation: mzBob .9s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
-  .mz-d1 { animation-delay: -.2s } .mz-d2 { animation-delay: -.5s } .mz-d3 { animation-delay: -.7s }
-  @keyframes mzBob { from { transform: translateY(0) } to { transform: translateY(-3px) } }
-  .mz-flicker { animation: mzFlicker 5s linear infinite; }
-  @keyframes mzFlicker { 0%,88%,91%,95%,100% { opacity: 1 } 89% { opacity: .35 } 93% { opacity: .6 } 96% { opacity: .2 } }
-  .mz-enter { animation: mzEnter 4s ease-in infinite; }
-  @keyframes mzEnter { 0%,35% { transform: translateX(0); opacity: 1 } 75% { transform: translateX(78px); opacity: 1 } 85%,100% { transform: translateX(92px); opacity: 0 } }
-  .mz-nudge { animation: mzNudge 4s ease-in-out infinite; }
-  @keyframes mzNudge { 0%,70% { transform: translateX(0) } 85% { transform: translateX(14px) } 100% { transform: translateX(0) } }
-  .mz-door { animation: mzDoor 4s linear infinite; }
-  @keyframes mzDoor { 0%,70%,92%,100% { opacity: 0 } 76%,86% { opacity: .55 } }
-  .mz-q { animation: mzQ 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
-  @keyframes mzQ { 0%,100% { transform: rotate(-8deg) } 50% { transform: rotate(8deg) } }
-  @media (prefers-reduced-motion: reduce) { .mz-bob,.mz-flicker,.mz-enter,.mz-nudge,.mz-door,.mz-q { animation: none } }
+  /* F20, subtle night-club touches (v6.6): neon glow on the name, a stage light, a glowing sync button, signs on empty screens */
+  @font-face { font-family: BravuraSign; src: url('alphatab/font/Bravura.woff2') format('woff2'); font-display: block; }
+  .empty { text-align: center; padding: 30px 18px 26px; }
+  .empty .sign { font-family: BravuraSign; font-size: 44px; line-height: 1; height: 52px; color: var(--gold); opacity: .85; text-shadow: 0 0 10px rgba(243, 213, 138, .25); }
+  .empty b.say { display: block; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: normal; font-size: 19px; margin: 8px 0 4px; }
+  #library { background: radial-gradient(ellipse 60% 220px at 50% -40px, rgba(243, 213, 138, .14), transparent 70%) no-repeat; }
+  header .brand { text-shadow: 0 0 6px rgba(255, 143, 196, .45), 0 0 16px rgba(255, 143, 196, .22); }
+  header .brand span { text-shadow: 0 0 6px rgba(127, 233, 255, .55), 0 0 16px rgba(127, 233, 255, .25); }
+  header .brand.flick { animation: flick 1.6s linear 1; }
+  @keyframes flick { 0%,100% { opacity: 1 } 8% { opacity: .35 } 12% { opacity: 1 } 20% { opacity: .55 } 24% { opacity: 1 } }
+  #syncBtn.busy { color: #7fe9ff; background: rgba(127, 233, 255, .08); opacity: 1;
+    box-shadow: 0 0 0 1px rgba(127, 233, 255, .35), 0 0 12px rgba(127, 233, 255, .25); animation: hum 2.4s ease-in-out infinite; }
+  @keyframes hum { 50% { box-shadow: 0 0 0 1px rgba(127, 233, 255, .5), 0 0 18px rgba(127, 233, 255, .4); } }
+  @media (prefers-reduced-motion: reduce) { header .brand.flick, #syncBtn.busy { animation: none; } }
   button.primary { background: var(--gold); color: var(--night); border-color: var(--gold); font-weight: 600; }
   code { background: var(--glass); padding: 1px 5px; border-radius: 5px; font-size: .9em; }
   .count { color: var(--muted); font-size: 13px; margin: 14px 2px 0; }
@@ -241,7 +231,7 @@
 <body>
 <header>
   <button id="back" aria-label="Back to library" title="Back to the library">◂</button>
-  <span class="brand">The <span>Music</span> Stand</span>
+  <span class="brand flick">The <span>Music</span> Stand</span>
   <span id="pTitle"></span>
   <span id="beatNo" aria-live="off" title="Bar and beat"></span>
   <span class="pctl">
@@ -265,78 +255,10 @@
     </select></label>
   </div>
   <div id="note"></div>
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-   <filter id="mz-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-   <filter id="mz-glow2" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-   <g id="mz-eyes"><circle cx="-6" cy="0" r="3.2" fill="#fff"/><circle cx="4" cy="-3" r="3.2" fill="#fff"/><circle cx="-5.3" cy=".6" r="1.4" fill="#111"/><circle cx="4.7" cy="-2.4" r="1.4" fill="#111"/></g>
-   <path id="mz-smile" d="M-6 7 q6 5 12 -1" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-   <path id="mz-legs" d="M-6 12 l-4 18 M5 11 l5 19" stroke="#0d0d14" stroke-width="3.2" stroke-linecap="round"/>
-   <g id="mz-quarter"><use href="#mz-legs"/>
-    <path d="M13 -1 V-46" stroke="#0d0d14" stroke-width="3.4" stroke-linecap="round"/><path d="M13 -1 V-46" stroke="#4fe6ff" stroke-width="1.6" filter="url(#mz-glow)"/>
-    <ellipse rx="15.5" ry="11.5" transform="rotate(-20)" fill="#0d0d14" stroke="#4fe6ff" stroke-width="1.8" filter="url(#mz-glow)"/>
-    <use href="#mz-eyes"/><use href="#mz-smile"/></g>
-   <g id="mz-eighth"><use href="#mz-legs"/>
-    <path d="M13 -1 V-46 q17 8 18 27" fill="none" stroke="#0d0d14" stroke-width="3.4" stroke-linecap="round"/><path d="M13 -1 V-46 q17 8 18 27" fill="none" stroke="#ff4fa3" stroke-width="1.6" filter="url(#mz-glow)"/>
-    <ellipse rx="15.5" ry="11.5" transform="rotate(-20)" fill="#0d0d14" stroke="#ff4fa3" stroke-width="1.8" filter="url(#mz-glow)"/>
-    <path d="M-11 -1 h9 v4 q-4 3 -9 0 z M1 -4 h9 v4 q-4 3 -9 0 z M-2 0 h3" fill="#111" stroke="#ff7ac0" stroke-width="1.2"/>
-    <path d="M-4 8 q5 2 9 -2" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/></g>
-   <g id="mz-couple">
-    <g transform="translate(-15 0)"><use href="#mz-legs"/></g><g transform="translate(17 2)"><use href="#mz-legs"/></g>
-    <path d="M-2 -1 V-44 M30 1 V-40" stroke="#0d0d14" stroke-width="3.4" stroke-linecap="round"/>
-    <path d="M-3 -47 L31 -43" stroke="#0d0d14" stroke-width="7"/><path d="M-3 -47 L31 -43" stroke="#4fe6ff" stroke-width="1.6" filter="url(#mz-glow)"/>
-    <ellipse cx="-15" cy="0" rx="14.5" ry="11" transform="rotate(-20 -15 0)" fill="#0d0d14" stroke="#4fe6ff" stroke-width="1.8" filter="url(#mz-glow)"/>
-    <ellipse cx="17" cy="2" rx="14.5" ry="11" transform="rotate(-20 17 2)" fill="#0d0d14" stroke="#ff4fa3" stroke-width="1.8" filter="url(#mz-glow)"/>
-    <g transform="translate(-15 0) scale(.9)"><use href="#mz-eyes"/><use href="#mz-smile"/></g>
-    <g transform="translate(17 2) scale(.9)"><use href="#mz-eyes"/><use href="#mz-smile"/></g>
-    <path d="M-3 8 q10 8 20 2" stroke="#0d0d14" stroke-width="3" fill="none" stroke-linecap="round"/>
-    <path d="M24 -12 l5 -4 l1 6 z M24 -12 l-5 -4 l-1 6 z" fill="#ff4fa3" filter="url(#mz-glow)"/></g>
-   <g id="mz-half"><use href="#mz-legs"/>
-    <path d="M13 -1 V-46" stroke="#0d0d14" stroke-width="3.4" stroke-linecap="round"/><path d="M13 -1 V-46" stroke="#ff7ac0" stroke-width="1.6" filter="url(#mz-glow)"/>
-    <ellipse rx="15.5" ry="11.5" transform="rotate(-20)" fill="#1b2d5c" stroke="#0d0d14" stroke-width="4"/>
-    <ellipse rx="15.5" ry="11.5" transform="rotate(-20)" fill="none" stroke="#ff7ac0" stroke-width="1" filter="url(#mz-glow)"/>
-    <path d="M-17 -8 q16 -9 30 -6 M-11 -10 q1 -11 9 -12 q8 0 11 9" fill="#0d0d14" stroke="#0d0d14" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M-10 -12 q10 -5 19 -3" stroke="#ff4fa3" stroke-width="1.6" fill="none"/>
-    <use href="#mz-eyes"/><use href="#mz-smile"/></g>
-   <g id="mz-whole">
-    <path d="M-10 18 l-3 22 M10 18 l3 22" stroke="#0d0d14" stroke-width="4.5" stroke-linecap="round"/>
-    <ellipse rx="27" ry="20" fill="#1b2d5c" stroke="#0d0d14" stroke-width="10"/>
-    <ellipse rx="27" ry="20" fill="none" stroke="#F8F4EA" stroke-width="1.4" filter="url(#mz-glow)"/>
-    <path d="M-14 -4 h11 v4 q-5 3 -11 0 z M3 -4 h11 v4 q-5 3 -11 0 z M-3 -2 h6" fill="#111" stroke="#666" stroke-width="1"/>
-    <path d="M-6 9 h12" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
-    <path d="M-30 12 q14 14 30 6 q16 8 30 -6" stroke="#0d0d14" stroke-width="5" fill="none" stroke-linecap="round"/>
-    <path d="M0 22 l-9 -5 v10 z M0 22 l9 -5 v10 z" fill="#ff4fa3" filter="url(#mz-glow)"/><circle cx="0" cy="22" r="2.2" fill="#ff7ac0"/></g>
-  </defs></svg>
-  <div id="club" hidden role="status">
-   <div class="txt" id="clubTxt">Opening the doors…</div>
-   <div class="bar"><i id="clubBar"></i></div>
-   <svg viewBox="0 0 480 260" aria-hidden="true">
-    <rect width="480" height="260" fill="#14234a"/>
-    <circle cx="40" cy="30" r="1.2" fill="#fff" opacity=".6"/><circle cx="120" cy="55" r="1" fill="#fff" opacity=".5"/><circle cx="190" cy="22" r="1.3" fill="#fff" opacity=".7"/><circle cx="80" cy="90" r=".9" fill="#fff" opacity=".4"/>
-    <rect x="255" y="40" width="210" height="200" fill="#2a1f3d" stroke="#3a2c55" stroke-width="4"/>
-    <rect x="270" y="150" width="30" height="40" fill="#ffd36b" opacity=".18"/><rect x="420" y="150" width="30" height="40" fill="#ffd36b" opacity=".18"/>
-    <rect x="325" y="128" width="72" height="110" rx="6" fill="#120c1e"/>
-    <rect class="mz-door" x="325" y="128" width="72" height="110" rx="6" fill="#ffd36b"/>
-    <rect x="325" y="128" width="72" height="110" rx="6" fill="none" stroke="#ff4fa3" stroke-width="2.5" filter="url(#mz-glow2)"/>
-    <g class="mz-flicker">
-     <text x="360" y="88" text-anchor="middle" font-family="Brush Script MT, Segoe Script, cursive" font-size="36" fill="#ff7ac0" filter="url(#mz-glow2)">The Stand</text>
-     <path d="M296 102 h128" stroke="#4fe6ff" stroke-width="2.5" filter="url(#mz-glow2)"/>
-    </g>
-    <rect x="0" y="236" width="480" height="24" fill="#0c1530"/>
-    <path d="M30 222 q60 14 120 0 q60 14 120 0" fill="none" stroke="#c0392b" stroke-width="3"/>
-    <g fill="#d9b25c"><rect x="27" y="214" width="6" height="22"/><rect x="147" y="214" width="6" height="22"/><rect x="267" y="214" width="6" height="22"/></g>
-    <g class="mz-nudge">
-     <g transform="translate(48 200) scale(1.15)"><g class="mz-bob mz-d3"><use href="#mz-half"/></g></g>
-     <g transform="translate(112 200) scale(1.15)"><g class="mz-bob mz-d2"><use href="#mz-couple"/></g></g>
-     <g transform="translate(195 200) scale(1.15)"><g class="mz-bob mz-d1"><use href="#mz-quarter"/></g></g>
-    </g>
-    <g transform="translate(255 200) scale(1.15)"><g class="mz-enter"><g class="mz-bob"><use href="#mz-eighth"/></g></g></g>
-    <g transform="translate(432 196)"><use href="#mz-whole"/></g>
-   </svg>
-  </div>
   <ul id="list"></ul>
   <div id="empty"></div>
   <div class="count" id="count"></div>
-  <footer>The Music Stand · version 6.5 · your music stays in your Google Drive and on this device</footer>
+  <footer>The Music Stand · version 6.6 · your music stays in your Google Drive and on this device</footer>
 </main>
 <div id="player">
   <div class="stage"><div class="frame" id="frame">
@@ -373,6 +295,7 @@ const SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const $ = id => document.getElementById(id);
 const clientId = () => (window.CONFIG && CONFIG.clientId) || '';
+let syncCount = '';                       // "9 of 15" on the sync button while it works
 let tokenClient = null, api = null, syncing = false, syncError = '', pieces = [], current = null;
 
 // ---------- storage on this device (IndexedDB) ----------
@@ -440,7 +363,7 @@ async function sync() {
     if (!tokenClient) { prepareGoogle(); syncError = 'Still loading Google sign-in. Tap again in a second.'; return render(); }
     syncError = ''; return tokenClient.requestAccessToken();
   }
-  syncing = true; syncError = ''; note(''); render();
+  syncing = true; syncError = ''; syncCount = ''; note(''); render();
   try {
     const roots = await listAll(`name='${esc(LIBRARY_FOLDER)}' and mimeType='${FOLDER_MIME}' and 'me' in owners`);
     if (!roots.length) throw new Error(`No folder named “${LIBRARY_FOLDER}” in your Google Drive yet. Create it (exactly that name), put piece folders inside, then sync again.`);
@@ -454,7 +377,7 @@ async function sync() {
     const old = new Map((await allPieces()).map(p => [p.id, p]));
     let added = 0, updated = 0, removed = 0, n = 0; const skipped = [];
     for (const f of folders) {
-      clubProgress(++n, folders.length);
+      syncCount = `${++n} of ${folders.length}`; $('syncBtn').textContent = '⟳ Syncing… ' + syncCount;
       const mine = files.filter(x => x.parents && x.parents.includes(f.id));
       const score = mine.find(x => x.name === 'score.musicxml'), meta = mine.find(x => x.name === 'piece.json');
       if (!score) { skipped.push(f.name); continue; }
@@ -517,7 +440,7 @@ function fillComposers() {                    // the composer filter lists whoev
 function render() {
   const b = $('syncBtn'), last = localStorage.lastSync;
   b.disabled = false;
-  if (syncing) { b.textContent = '⟳ Syncing…'; b.className = 'busy'; b.disabled = true; }
+  if (syncing) { b.textContent = '⟳ Syncing…' + (syncCount ? ' ' + syncCount : ''); b.className = 'busy'; b.disabled = true; }
   else if (!navigator.onLine) { b.textContent = 'Offline · saved copy'; b.className = 'off'; }
   else if (syncError) { b.textContent = '⚠ Sync'; b.className = 'err'; }
   else if (!last) { b.textContent = 'Sign in to sync'; b.className = 'todo'; }
@@ -540,17 +463,16 @@ function render() {
     + `<span class="m">${highlight(metaLine(p), words)}</span><span class="chips">${chips(p)}</span></button></li>`).join('');
   const filtered = raw || who;
   $('count').textContent = pieces.length ? (filtered ? `${shown.length} of ${pieces.length} pieces` : `${pieces.length} piece${pieces.length === 1 ? '' : 's'} on this device`) : '';
-  const club = $('club');
-  if (syncing && club.hidden) { $('clubTxt').textContent = 'Opening the doors…'; $('clubBar').style.width = '0'; }
-  club.hidden = !syncing;
+  // F20 (subtle): one sign from printed music and a line in the club's voice. Fermata = the stage waits; rest = silence.
+  const FERMATA = '<div class="sign" aria-hidden="true"></div>', REST = '<div class="sign" aria-hidden="true"></div>';
   let empty = '';
   if (syncing && !pieces.length) empty = '';
   else if (!pieces.length) {
-    empty = ART_STAGE + (localStorage.lastSync
-      ? `<b>Your “${LIBRARY_FOLDER}” folder has no pieces yet.</b><br>Each piece is a folder inside it with a <code>score.musicxml</code> file (and optionally <code>piece.json</code>). Add one in Google Drive, then sync.`
-      : `<b>The stage is empty.</b><br>The app copies your library from the “${LIBRARY_FOLDER}” folder in your Google Drive, so it works without internet afterwards.<br><button class="primary" id="firstSync">Sign in to Google and sync</button>`);
-  } else if (!shown.length) empty = ART_NOMATCH + (raw ? `<b>No pieces match “${html(raw)}”${who ? ' by ' + html(who) : ''}.</b>` : `<b>No pieces by ${html(who)}.</b>`)
-    + `<div class="small">Not on tonight's set list.</div>`;
+    empty = FERMATA + (localStorage.lastSync
+      ? `<b class="say">The stage is empty.</b>Your “${LIBRARY_FOLDER}” folder has no pieces yet. Each piece is a folder inside it with a <code>score.musicxml</code> file (and optionally <code>piece.json</code>). Add one in Google Drive, then sync.`
+      : `<b class="say">The stage is empty.</b>The app copies your library from the “${LIBRARY_FOLDER}” folder in your Google Drive, so it works without internet afterwards.<br><button class="primary" id="firstSync">Sign in to Google and sync</button>`);
+  } else if (!shown.length) empty = REST + `<b class="say">Not on tonight's set list.</b>`
+    + (raw ? `No pieces match “${html(raw)}”${who ? ' by ' + html(who) : ''}.` : `No pieces by ${html(who)}.`);
   $('empty').innerHTML = empty; $('empty').className = empty ? 'empty' : '';
   const fs = $('firstSync'); if (fs) { fs.onclick = sync; fs.disabled = !navigator.onLine || syncing; }
 }
@@ -560,24 +482,6 @@ function ago(iso) {
   const h = Math.round(m / 60); if (h < 24) return h + ' h ago';
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
-// F20 night-club notes (drawings use the mz-* shapes defined in the library markup)
-function clubProgress(i, total) {
-  $('clubTxt').innerHTML = `Getting your music… <b>${i} of ${total}</b>`;
-  $('clubBar').style.width = Math.round(100 * i / total) + '%';
-}
-const ART_NOMATCH = `<svg class="art" viewBox="0 0 240 200" aria-hidden="true"><rect width="240" height="200" fill="#14234a"/>
-  <ellipse cx="120" cy="186" rx="70" ry="8" fill="#0c1530"/>
-  <g transform="translate(110 132) scale(1.7)"><use href="#mz-eighth"/>
-   <g transform="translate(-26 4) rotate(-10)"><rect x="-8" y="-12" width="17" height="22" rx="2" fill="#F8F4EA"/><rect x="-3" y="-14" width="7" height="4" rx="1" fill="#d9b25c"/>
-    <path d="M-5 -5 h11 M-5 -1 h11 M-5 3 h7" stroke="#1E3A6E" stroke-width="1.2"/></g></g>
-  <text class="mz-q" x="168" y="56" font-size="38" font-weight="700" fill="#4fe6ff" filter="url(#mz-glow2)">?</text></svg>`;
-const ART_STAGE = `<svg class="art" viewBox="0 0 240 200" aria-hidden="true"><rect width="240" height="200" fill="#14234a"/>
-  <path d="M120 0 L70 168 H170 Z" fill="#ffd36b" opacity=".12"/><ellipse cx="120" cy="168" rx="52" ry="9" fill="#ffd36b" opacity=".22"/>
-  <rect x="0" y="168" width="240" height="32" fill="#2a1f3d"/><path d="M0 168 H240" stroke="#ff4fa3" stroke-width="2" filter="url(#mz-glow2)"/>
-  <path d="M120 166 V104" stroke="#aaa" stroke-width="2.5"/><path d="M108 166 h24" stroke="#aaa" stroke-width="3"/><rect x="115" y="92" width="10" height="16" rx="5" fill="#666"/>
-  <path d="M0 0 H30 q-6 40 2 84 q-8 44 0 84 H0 Z" fill="#7a1f3d"/><path d="M240 0 H208 q8 40 0 84 q8 44 0 84 H240 Z" fill="#7a1f3d"/>
-  <g transform="translate(214 140) scale(1.1)"><g class="mz-bob"><use href="#mz-quarter"/></g></g>
-  <path d="M240 0 H222 q8 40 0 84 q8 44 0 84 H240 Z" fill="#7a1f3d"/></svg>`;
 function note(msg, err) { $('note').textContent = msg; $('note').classList.toggle('err', !!err); }
 
 $('list').onclick = e => { const btn = e.target.closest('button[data-id]'); if (btn) openPiece(pieces.find(p => p.id === btn.dataset.id)); };
