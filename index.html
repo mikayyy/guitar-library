@@ -147,6 +147,8 @@
   .page { position: absolute; inset: 0; overflow: hidden; background: var(--page); color: var(--page-ink); border-radius: 6px;
     box-shadow: 0 10px 40px rgba(0, 0, 0, .45), 0 0 0 1px rgba(0, 0, 0, .2); }
   .sheet { padding: 8px 8px 0; }
+  body.freescroll .frame { touch-action: pan-y; }                       /* F35: the finger scrolls the music up and down */
+  body.freescroll .page { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   #mask { position: absolute; z-index: 5; left: 0; right: 0; height: 0; background: var(--page); pointer-events: none; }   /* hides a half-shown next line */
   #score svg { overflow: visible; }   /* stacked jump words may sit just above their line */
   .tabnote { display: none; color: #6b6b70; font-size: 12px; font-style: italic; text-align: right; padding: 0 8px; }
@@ -241,7 +243,7 @@
   <ul id="list"></ul>
   <div id="empty"></div>
   <div class="count" id="count"></div>
-  <footer>The Music Stand · version 6.2 · your music stays in your Google Drive and on this device</footer>
+  <footer>The Music Stand · version 6.3 · your music stays in your Google Drive and on this device</footer>
 </main>
 <div id="player">
   <div class="stage"><div class="frame" id="frame">
@@ -267,7 +269,7 @@
     <label class="tg"><span><i class="key" style="background:linear-gradient(90deg,transparent 9px,#1E3A6E 9px,#1E3A6E 12px,transparent 12px),#F8F4EA"></i>Blue line on each note</span><input type="checkbox" id="hlLine"></label>
     <div class="set"><span class="label">Moving through the music</span>
       <div class="seg" id="moves" role="group" aria-label="How the music moves while it plays">
-        <button data-m="turn">Turn pages</button><button data-m="slide">Slide slowly</button>
+        <button data-m="turn">Turn pages</button><button data-m="slide">Slide slowly</button><button data-m="scroll">Scroll freely</button>
       </div></div>
   </div>
 </div>
@@ -867,7 +869,7 @@ function goTurn(p, how) {
   closeSymbol(); turn.at = p; $('page').scrollTop = turn.starts[p];
   if (how) slide.hold = performance.now() + 4000;       // looking ahead or back by hand while it slides: wait a moment before sliding back
   const m = $('mask'), nextTop = turn.starts[p + 1];   // cover everything from the next page's first line down
-  if (slideOn() && api && api.playerState === 1) m.style.height = '0px';   // sliding: no cover over the next line
+  if (freeOn() || (slideOn() && api && api.playerState === 1)) m.style.height = '0px';   // sliding: no cover over the next line
   else if (nextTop != null) { m.style.top = nextTop + 'px'; m.style.height = $('page').clientHeight + 'px'; } else m.style.height = '0px';
   showPageNo();
   if (how) { const e = how > 0 ? $('edgeR') : $('edgeL'); e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 180); }
@@ -890,7 +892,11 @@ function followPlayback(beat) {
 
 // F28 (Phase 7): "Slide slowly" moves the music up a little at a time as it plays, instead of turning whole pages.
 // The line being played stays near the top, and the next lines come up from below. Paused, taps and swipes still turn pages.
-const slideOn = () => localStorage.pageMove === 'slide';
+// F35: "Scroll freely" lets you drag the music up and down with a finger at any time; while it plays it slides like "Slide slowly",
+// and waits a few seconds whenever you scroll by hand.
+const moveMode = () => ['slide', 'scroll'].includes(localStorage.pageMove) ? localStorage.pageMove : 'turn';
+const slideOn = () => moveMode() !== 'turn';
+const freeOn = () => moveMode() === 'scroll';
 const slide = { target: null, pos: 0, raf: 0, hold: 0 };
 function slideStart() {
   if (!slideOn()) return;
@@ -927,12 +933,12 @@ function slideStep() {
 const H2 = () => $('page').clientHeight / 2;
 function showPageNo() { const n = turn.starts.length; $('pageNo').textContent = n > 1 ? `${turn.at + 1} / ${n}` : ''; }
 function showMoves() {
-  const m = slideOn() ? 'slide' : 'turn';
+  const m = moveMode(); document.body.classList.toggle('freescroll', m === 'scroll');
   for (const b of $('moves').children) { b.classList.toggle('on', b.dataset.m === m); b.setAttribute('aria-pressed', b.dataset.m === m); }
 }
 $('moves').onclick = e => {
   const b = e.target.closest('button[data-m]'); if (!b) return;
-  localStorage.pageMove = b.dataset.m; showMoves();
+  localStorage.pageMove = b.dataset.m; showMoves(); if (current) goTurn(turn.at);   // put back (or take off) the cover over the next line
   if (api && api.playerState === 1) { if (slideOn()) { slideStart(); playPage = null; } else { slideStop(); playPage = null; goTurn(turn.at); } }
 };
 showMoves();
@@ -944,12 +950,20 @@ function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.style.opa
   const fr = $('frame');
   fr.addEventListener('pointerdown', e => { if (e.button === 0 || e.pointerType !== 'mouse') down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
   fr.addEventListener('pointercancel', () => { down = null; });
+  // Scroll freely: you moved the music by hand, so the slide waits a few seconds; the page number follows what you see
+  const byHand = () => { if (freeOn()) slide.hold = performance.now() + 4000; };
+  fr.addEventListener('touchmove', byHand, { passive: true });
+  $('page').addEventListener('scroll', () => {
+    if (!freeOn() || !current) return;
+    const y = $('page').scrollTop; let p = 0; turn.starts.forEach((s, i) => { if (s <= y + 2) p = i; });
+    if (p !== turn.at) { turn.at = p; showPageNo(); }
+  }, { passive: true });
   fr.addEventListener('pointerup', e => {
     if (!down) return;
     if (closeSettings()) { down = null; return; }                          // a tap on the music while Settings is open just closes it
     const dx = e.clientX - down.x, dy = e.clientY - down.y, dt = performance.now() - down.t; down = null;
     if (Math.abs(dx) > 60 && Math.abs(dx) > 1.3 * Math.abs(dy)) return dx < 0 ? nextPage() : prevPage();   // swipe left = next
-    if (Math.abs(dy) > 60 && Math.abs(dy) > 1.3 * Math.abs(dx)) return dy < 0 ? nextPage() : prevPage();   // swipe up = next
+    if (Math.abs(dy) > 60 && Math.abs(dy) > 1.3 * Math.abs(dx)) return freeOn() ? undefined : dy < 0 ? nextPage() : prevPage();   // swipe up = next
     if (Math.hypot(dx, dy) < 14 && dt < 450) {
       if (closeSymbol() && e.target.closest('#symCard')) return;          // a tap on the open card just closes it
       if (api && api.playerState !== 1) {                                   // not playing: a tap on a repeat sign explains it
@@ -962,6 +976,7 @@ function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.style.opa
   // mouse wheel / touchpad on the PC: one notch-ish = one page
   let acc = 0, lock = 0;
   fr.addEventListener('wheel', e => {
+    if (freeOn()) return byHand();                               // Scroll freely: the wheel scrolls normally
     e.preventDefault(); const now = performance.now(); if (now < lock) return;
     acc += e.deltaY; if (Math.abs(acc) < 40) return;
     acc > 0 ? nextPage() : prevPage(); acc = 0; lock = now + 350;
