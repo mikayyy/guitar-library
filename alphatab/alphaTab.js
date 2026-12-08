@@ -65914,7 +65914,7 @@
 					if (i >= 0) this._noteString = this._noteString.substr(0, i + 2);
 					this._noteString = `<${this._noteString}>`;
 				}
-			} else if (n.beat.index === 0 && this.renderer.settings.notation.notationMode === 0 || (n.bendType === 2 || n.bendType === 4) && this.renderer.settings.notation.isNotationElementVisible(12)) this._noteString = `(${(n.tieOrigin.fret - n.beat.voice.bar.staff.transpositionPitch).toString()})`;
+			} else if (/* Music Stand: show every held (tied) note as (3) in the tab, as printed books do, not only at the start of a bar */ this.renderer.settings.notation.notationMode === 0 || (n.bendType === 2 || n.bendType === 4) && this.renderer.settings.notation.isNotationElementVisible(12)) this._noteString = `(${(n.tieOrigin.fret - n.beat.voice.bar.staff.transpositionPitch).toString()})`;
 			else this._noteString = "";
 			if (n.isTrill) this._trillNoteString = `(${(n.trillFret - n.beat.voice.bar.staff.transpositionPitch).toString()})`;
 			else if (!ModelUtils.isAlmostEqualTo(n.harmonicValue, 0)) switch (n.harmonicType) {
