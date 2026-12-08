@@ -267,7 +267,7 @@
   <ul id="list"></ul>
   <div id="empty"></div>
   <div class="count" id="count"></div>
-  <footer>The Music Stand · version 6.9 · your music stays in your Google Drive and on this device</footer>
+  <footer>The Music Stand · version 6.9.1 · your music stays in your Google Drive and on this device</footer>
 </main>
 <div id="player">
   <div class="stage"><div class="frame" id="frame">
@@ -886,6 +886,8 @@ function applyView(score) {             // show standard notation, tab, or both 
   const stringed = score.tracks.some(t => t.staves.some(st => st.isStringed));
   if (!stringed && v !== 'notes') v = 'notes';                              // no tab possible: never hide everything
   for (const t of score.tracks) for (const st of t.staves) {
+    // A score's "6 lines" is meant for the tab; alphaTab gives it to the music staff too, which moves every note. Music always has 5.
+    st.standardNotationLineCount = 5;
     st.showStandardNotation = v !== 'tab'; st.showTablature = v !== 'notes' && st.isStringed;
     if (!st.showStandardNotation && !st.showTablature) st.showStandardNotation = true;
   }
