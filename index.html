@@ -267,7 +267,7 @@
   <ul id="list"></ul>
   <div id="empty"></div>
   <div class="count" id="count"></div>
-  <footer>The Music Stand · version 6.11 · your music stays in your Google Drive and on this device</footer>
+  <footer>The Music Stand · version 6.12 · your music stays in your Google Drive and on this device</footer>
 </main>
 <div id="player">
   <div class="stage"><div class="frame" id="frame">
@@ -1164,7 +1164,20 @@ document.addEventListener('visibilitychange', () => {   // coming back to the ap
   if (document.visibilityState === 'visible' && navigator.onLine && savedToken() && Date.now() - new Date(localStorage.lastSync || 0) > 10 * 60000) sync();
 });
 setInterval(() => { if (!syncing) render(); }, 60000);  // keeps "Synced 5 min ago" current
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator) {
+  // When a new version of the app takes over, load the page once more, so it runs the new code and not the saved copy
+  // from before (otherwise the footer shows the new version while the old music-drawing code still runs until the next open).
+  // Never in the middle of playing: it waits until the music stops.
+  const hadVersion = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  const reloadForUpdate = () => {
+    if (reloading) return;
+    if (typeof api !== 'undefined' && api && api.playerState === 1) { setTimeout(reloadForUpdate, 3000); return; }
+    reloading = true; location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadVersion) reloadForUpdate(); });
+  navigator.serviceWorker.register('sw.js');
+}
 if (location.hash) history.replaceState(null, '', location.pathname);
 setSize(size); setPage(localStorage.page || PAGES[0][0]);
 load().then(() => { render(); prepareGoogle(); if (navigator.onLine && savedToken()) sync(); });
