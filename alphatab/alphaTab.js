@@ -8168,6 +8168,7 @@
 			clone.isTrillStart = original.isTrillStart;
 			clone.durationPercent = original.durationPercent;
 			clone.accidentalMode = original.accidentalMode;
+			clone.msPrintedAccidental = original.msPrintedAccidental; // Music Stand: (F37)
 			clone.dynamics = original.dynamics;
 			clone.ornament = original.ornament;
 			return clone;
@@ -26304,6 +26305,9 @@
 				case "flat-flat": accidentalMode = 6;
 			}
 			if (accidentalMode !== 0 && note.accidentalMode !== 0 && accidentalMode !== note.accidentalMode) Logger.warning("MusicXML", `Accidental '${element.innerText}' does not match the pitch of the note, the pitch is used`);
+			// Music Stand: (F37) keep the accidental the file prints, so a courtesy sign like (♮) is drawn even when alphaTab wouldn't need one.
+			const msType = {natural: 1, sharp: 2, flat: 3, "double-sharp": 7, "flat-flat": 8}[element.innerText];
+			if (msType) note.msPrintedAccidental = { type: msType, parens: element.getAttribute("parentheses") === "yes" || element.getAttribute("bracket") === "yes" };
 		}
 		_calculatePitchedNoteValue(note) {
 			return note.octave * 12 + note.tone;
@@ -57415,6 +57419,25 @@
 			return -1;
 		}
 	};
+	// Music Stand: (F37) an accidental in round brackets, e.g. a courtesy (♮). Uses the SMuFL accidentalParensLeft/Right glyphs.
+	var MsBracketedAccidentalGlyph = class extends AccidentalGlyph {
+		doLayout() {
+			super.doLayout();
+			this._msAccWidth = this.width;
+			this._msParenWidth = .6 * this.renderer.smuflMetrics.oneStaffSpace * this.glyphScale;
+			this._msGap = .15 * this.renderer.smuflMetrics.oneStaffSpace * this.glyphScale;
+			this.width = this._msAccWidth + 2 * this._msParenWidth + this._msGap;
+		}
+		paint(cx, cy, canvas) {
+			const c = canvas.color;
+			if (this.colorOverride) canvas.color = this.colorOverride;
+			const x = cx + this.x + this.offsetX, y = cy + this.y + this.offsetY;
+			canvas.fillMusicFontSymbol(x, y, this.glyphScale, 57962, false);
+			canvas.fillMusicFontSymbol(x + this._msParenWidth, y, this.glyphScale, this.symbol, false);
+			canvas.fillMusicFontSymbol(x + this._msParenWidth + this._msAccWidth + this._msGap, y, this.glyphScale, 57963, false);
+			canvas.color = c;
+		}
+	};
 	// src/rendering/glyphs/NumberedKeySignatureGlyph.ts
 	/**
 	* @internal
@@ -73754,8 +73777,10 @@
 			const isGrace = this.container.beat.graceType !== 0;
 			const color = ElementStyleHelper.noteColor(sr.resources, 2, n);
 			const graceScale = isGrace ? EngravingSettings.GraceScale : 1;
+			const msPrinted = n.msPrintedAccidental; // Music Stand: (F37) the file's own accidental, when alphaTab would leave it out
+			if (msPrinted && accidental === 0) accidental = msPrinted.type;
 			if (accidental !== 0) {
-				const g = new AccidentalGlyph(0, sr.getScoreY(noteSteps), accidental, graceScale);
+				const g = msPrinted && msPrinted.parens ? new MsBracketedAccidentalGlyph(0, sr.getScoreY(noteSteps), accidental, graceScale) : new AccidentalGlyph(0, sr.getScoreY(noteSteps), accidental, graceScale);
 				g.colorOverride = color;
 				g.renderer = this.renderer;
 				accidentals = this._addAccidental(accidentals, g);
