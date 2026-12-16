@@ -267,7 +267,7 @@
   <ul id="list"></ul>
   <div id="empty"></div>
   <div class="count" id="count"></div>
-  <footer>The Music Stand · version 6.9.1 · your music stays in your Google Drive and on this device</footer>
+  <footer>The Music Stand · version 6.10 · your music stays in your Google Drive and on this device</footer>
 </main>
 <div id="player">
   <div class="stage"><div class="frame" id="frame">
@@ -545,7 +545,7 @@ function makeApi() {
   api.playedBeatChanged.on(followPlayback);
   api.playerPositionChanged.on(e => { if (api.playerState === 1) lastTick = e.currentTick; showBeat(e.currentTick); });
   api.customCursorHandler = noteCursor;
-  api.scoreLoaded.on(score => { fixJumps(score); addTab(score); keepBookLines(score); applyView(score); });
+  api.scoreLoaded.on(score => { fixJumps(score); mergeTabStaff(score); addTab(score); keepBookLines(score); applyView(score); });
   api.renderStarted.on(() => { $('loading').textContent = 'Setting out the music…'; $('loading').style.display = 'flex'; });
   api.renderFinished.on(() => { $('loading').style.display = 'none'; });
   api.postRenderFinished.on(() => { if (wholeNotesToStart() || bookLinesDontFit()) return; closeSymbol(); nudgeJumpWords(); computePages(); findSymbols(); });
@@ -562,6 +562,43 @@ function fixJumps(score) {
                     [D.JumpDaCapo]: hasCoda ? D.JumpDaCapoAlCoda : hasFine ? D.JumpDaCapoAlFine : null };
   for (const mb of score.masterBars) for (const d of [...(mb.directions || [])]) {
     if (upgrade[d] != null) { mb.directions.delete(d); mb.directions.add(upgrade[d]); }
+  }
+}
+
+// F38: a score written the standard way has two staves: the music (5 lines) and a TAB staff (6 lines) that repeats every
+// note with its string and fret. The app draws notes and tab together on one staff (Notes / Both / Tab), so copy each note's
+// string and fret onto the music staff and drop the TAB staff; otherwise every note would show, and play, twice.
+// Older scores (music and tab on one staff) and notes-only scores are left as they are.
+function mergeTabStaff(score) {
+  for (const track of score.tracks) {
+    if (track.staves.length !== 2) continue;
+    const [mus, tab] = track.staves;
+    if (mus.isStringed || !tab.isStringed || mus.bars.length !== tab.bars.length) continue;
+    const pairs = []; let same = true;
+    for (let i = 0; i < mus.bars.length && same; i++) {
+      const va = mus.bars[i].voices.filter(v => !v.isEmpty), vb = tab.bars[i].voices.filter(v => !v.isEmpty);
+      if (va.length !== vb.length) { same = false; break; }
+      for (let k = 0; k < va.length && same; k++) {
+        const ba = va[k].beats, bb = vb[k].beats;
+        if (ba.length !== bb.length) { same = false; break; }
+        for (let j = 0; j < ba.length && same; j++) {
+          const na = ba[j].notes, nb = bb[j].notes;
+          if (na.length !== nb.length) { same = false; break; }
+          for (let n = 0; n < na.length; n++) {
+            // a natural harmonic's notehead is the sounding pitch, its tab the fret touched: only compare plain notes
+            if (!na[n].harmonicType && !nb[n].harmonicType && na[n].realValueWithoutHarmonic !== nb[n].realValueWithoutHarmonic) { same = false; break; }
+            pairs.push([na[n], nb[n]]);
+          }
+        }
+      }
+    }
+    if (!same) { console.warn('Music Stand: the TAB staff doesn\'t match the music staff; showing both as written'); continue; }
+    mus.stringTuning = tab.stringTuning; mus.capo = tab.capo;
+    for (const [a, b] of pairs) {
+      a.string = b.string; a.fret = b.fret;
+      if (b.harmonicType) { a.harmonicType = b.harmonicType; a.harmonicValue = b.harmonicValue; }   // alphaTab reads the harmonic's pitch from its fret
+    }
+    track.staves.length = 1;
   }
 }
 
